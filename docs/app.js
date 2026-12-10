@@ -3,6 +3,7 @@
 const STORAGE_CAPS = "edith_caps_v2";
 const STORAGE_LOCK_HASH = "edith_owner_hash_v2";
 const STORAGE_LOCK_SALT = "edith_owner_salt_v2";
+const STORAGE_MEMORY = "edith_memory_v1";
 
 const state = {
   ownerName: "Kaushal",
@@ -30,6 +31,7 @@ const CAP_META = [
   { key: "spokenNarration", label: "Spoken Confirmation (Glasses Voice)" },
   { key: "musicControl", label: "Media Control (YouTube / Spotify / Web)" },
   { key: "tabControl", label: "All Chrome Tabs (Switch / Mute / Open / Close)" },
+  { key: "assistantTools", label: "Assistant Tools (Wiki / Search / Memory / Time / Math)" },
   { key: "ownerLock", label: "Personal Passcode Lock" }
 ];
 
@@ -48,6 +50,7 @@ function loadCapabilities() {
     spokenNarration: true,
     musicControl: true,
     tabControl: true,
+    assistantTools: true,
     ownerLock: false
   };
   try {
@@ -452,10 +455,159 @@ async function handleCommand(raw) {
     return;
   }
 
-  if (cmd.includes("diagnostics") || cmd.includes("status report")) {
+  if (cmd.includes("diagnostics") || cmd.includes("status report") || cmd.includes("system status")) {
     await refreshChromeState();
     const bridgeTxt = state.extConnected ? `${state.tabs.length} Chrome tabs connected` : "Chrome extension not connected";
-    speak(`All systems nominal, ${state.ownerName}. ${bridgeTxt}.`);
+    let macTxt = "";
+    try {
+      const macResp = await fetch("http://127.0.0.1:4849");
+      if (macResp.ok) {
+        const macData = await macResp.json();
+        if (macData.cpuPercent !== undefined) {
+          macTxt = ` Mac CPU ${macData.cpuPercent} percent, battery ${macData.batteryPercent} percent.`;
+        }
+      }
+    } catch {}
+    speak(`All systems nominal, ${state.ownerName}. ${bridgeTxt}.${macTxt}`);
+    return;
+  }
+
+  // --- Virtual Assistant Skills (Connected from Edith-Virtual-Assistant) ---
+  if (cmd === "hello" || cmd === "hi" || cmd.startsWith("hello ") || cmd.startsWith("hi ")) {
+    speak(`Hello, ${state.ownerName}. Ready when you are.`);
+    return;
+  }
+
+  if (cmd.includes("who are you") || cmd.includes("what is edith") || cmd.includes("edith stand for") || cmd.includes("your name")) {
+    speak(`I am E.D.I.T.H. — Even Dead, I'm The Hero. Your personal assistant, ${state.ownerName}.`);
+    return;
+  }
+
+  if (cmd.includes("how are you")) {
+    speak(`Running smoothly and standing by for you, ${state.ownerName}.`);
+    return;
+  }
+
+  if (cmd.includes("go to sleep") || cmd === "sleep" || cmd === "stop listening") {
+    state.alwaysListening = false;
+    state.siriWindowUntil = 0;
+    pauseMicForSpeech();
+    renderUI();
+    speak(`Standing down, ${state.ownerName}. Click Activate E.D.I.T.H. whenever you need me.`);
+    return;
+  }
+
+  if (cmd.includes("time")) {
+    if (!state.capabilities.assistantTools) { speak("Assistant tools are turned off in Permissions.", "lock"); return; }
+    const nowStr = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    speak(`It is ${nowStr}, ${state.ownerName}.`);
+    return;
+  }
+
+  if (cmd.includes("date") || cmd.includes("what day is")) {
+    if (!state.capabilities.assistantTools) { speak("Assistant tools are turned off in Permissions.", "lock"); return; }
+    const dateStr = new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+    speak(`Today is ${dateStr}.`);
+    return;
+  }
+
+  if (cmd.includes("remember that") || cmd.startsWith("remember ")) {
+    if (!state.capabilities.assistantTools) { speak("Assistant tools are turned off in Permissions.", "lock"); return; }
+    const note = cmd.replace(/^remember(?:\s+that)?\s*/i, "").trim();
+    if (!note) { speak(`Tell me what to remember, ${state.ownerName}.`); return; }
+    const notes = JSON.parse(localStorage.getItem(STORAGE_MEMORY) || "[]");
+    notes.unshift({ text: note, at: new Date().toLocaleTimeString() });
+    localStorage.setItem(STORAGE_MEMORY, JSON.stringify(notes.slice(0, 20)));
+    speak(`Got it, ${state.ownerName}. I'll remember: ${note}.`);
+    return;
+  }
+
+  if (cmd.includes("do you know anything") || cmd.includes("what do you remember") || cmd.includes("recall")) {
+    if (!state.capabilities.assistantTools) { speak("Assistant tools are turned off in Permissions.", "lock"); return; }
+    const notes = JSON.parse(localStorage.getItem(STORAGE_MEMORY) || "[]");
+    if (!notes.length) {
+      speak(`You haven't asked me to remember anything yet, ${state.ownerName}.`);
+    } else {
+      speak(`Here is your latest note: ${notes[0].text}.`);
+    }
+    return;
+  }
+
+  if (cmd.startsWith("wikipedia ") || cmd.startsWith("wiki ")) {
+    if (!state.capabilities.assistantTools) { speak("Assistant tools are turned off in Permissions.", "lock"); return; }
+    const topic = cmd.replace(/^(?:wikipedia|wiki)\s+/i, "").trim();
+    if (!topic) { speak("What should I look up on Wikipedia?"); return; }
+    try {
+      const resp = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(topic)}`);
+      if (!resp.ok) { speak(`I couldn't find a Wikipedia entry for ${topic}.`); return; }
+      const data = await resp.json();
+      const summary = (data.extract || "").split(". ").slice(0, 2).join(". ");
+      speak(summary || `Found ${data.title}, but no summary was available.`);
+    } catch {
+      speak(`Could not reach Wikipedia right now, ${state.ownerName}.`);
+    }
+    return;
+  }
+
+  if (cmd.startsWith("search ") || cmd.startsWith("google ")) {
+    if (!state.capabilities.assistantTools) { speak("Assistant tools are turned off in Permissions.", "lock"); return; }
+    const q = cmd.replace(/^(?:search|google)\s+(?:for\s+)?/i, "").trim();
+    if (!q) { speak("What would you like me to search?"); return; }
+    const res = await callExtension("openUrl", q);
+    if (res && res.ok) {
+      setTimeout(refreshChromeState, 900);
+      speak(`Searching for ${q} in Chrome, ${state.ownerName}.`);
+    } else {
+      window.open(`https://www.google.com/search?q=${encodeURIComponent(q)}`, "_blank", "noopener");
+      speak(`Opened search for ${q}.`);
+    }
+    return;
+  }
+
+  if (cmd.startsWith("do math ") || cmd.startsWith("math ") || cmd.startsWith("calculate ")) {
+    if (!state.capabilities.assistantTools) { speak("Assistant tools are turned off in Permissions.", "lock"); return; }
+    const expr = cmd
+      .replace(/^(?:do\s+math|math|calculate)\s+/i, "")
+      .replace(/\bplus\b/g, "+")
+      .replace(/\bminus\b/g, "-")
+      .replace(/\btimes\b|\bmultiplied by\b/g, "*")
+      .replace(/\bdivided by\b/g, "/")
+      .trim();
+    if (/^[0-9+\-*/().\s%]+$/.test(expr)) {
+      try {
+        const result = Function(`"use strict"; return (${expr});`)();
+        speak(`The answer is ${result}, ${state.ownerName}.`);
+      } catch {
+        speak("I couldn't calculate that expression.");
+      }
+    } else {
+      speak("Say a math expression like calculate 24 times 15.");
+    }
+    return;
+  }
+
+  if (cmd.includes("screenshot")) {
+    if (!state.capabilities.assistantTools) { speak("Assistant tools are turned off in Permissions.", "lock"); return; }
+    const res = await callExtension("captureScreenshot");
+    if (res && res.ok && res.dataUrl) {
+      const a = document.createElement("a");
+      a.href = res.dataUrl;
+      a.download = `edith-screenshot-${Date.now()}.png`;
+      a.click();
+      speak(`Screenshot captured and saved, ${state.ownerName}.`);
+    } else {
+      speak("Load or reload the Chrome extension so I can capture screenshots.");
+    }
+    return;
+  }
+
+  if (cmd.includes("joke")) {
+    const jokes = [
+      "Why do programmers prefer dark mode? Because light attracts bugs.",
+      "I told Tony my code had no bugs. He asked if I'd tried turning the Arc Reactor off and on again.",
+      "There are 10 types of people in the world: those who understand binary, and those who don't."
+    ];
+    speak(jokes[Math.floor(Math.random() * jokes.length)]);
     return;
   }
 

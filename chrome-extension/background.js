@@ -10,6 +10,9 @@ const SITE_SHORTCUTS = {
   chatgpt: "https://chatgpt.com",
   claude: "https://claude.ai",
   netflix: "https://www.netflix.com",
+  facebook: "https://www.facebook.com",
+  instagram: "https://www.instagram.com",
+  wikipedia: "https://en.wikipedia.org",
   edith: "https://kaushalboii.github.io/edith/"
 };
 
@@ -316,6 +319,13 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         }
         await chrome.tabs.reload(target.id);
         sendResponse({ ok: true, title: cleanTabTitle(target.title) });
+        return;
+      }
+
+      if (action === "captureScreenshot") {
+        const win = await chrome.windows.getLastFocused();
+        const dataUrl = await chrome.tabs.captureVisibleTab(win.id, { format: "png" });
+        sendResponse({ ok: true, dataUrl });
         return;
       }
 

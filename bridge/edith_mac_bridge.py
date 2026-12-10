@@ -7,10 +7,31 @@ Allows https://kaushalboii.github.io/edith/ to control:
 """
 
 import json
+import os
+import re
 import subprocess
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 PORT = 4849
+
+
+def get_system_metrics() -> dict:
+    battery = 100
+    cpu = 0
+    try:
+        pm = subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True).stdout
+        m = re.search(r"(\d+)%", pm)
+        if m:
+            battery = int(m.group(1))
+    except Exception:
+        pass
+    try:
+        load1 = os.getloadavg()[0]
+        cores = os.cpu_count() or 1
+        cpu = min(100, round((load1 / cores) * 100))
+    except Exception:
+        pass
+    return {"cpuPercent": cpu, "batteryPercent": battery}
 
 
 def run_osascript(script: str) -> str:
@@ -31,6 +52,7 @@ def active_desktop_player() -> str:
 def get_status() -> dict:
     vol = run_osascript("output volume of (get volume settings)")
     vol_int = int(vol) if vol.isdigit() else 50
+    metrics = get_system_metrics()
     app = active_desktop_player()
     if app:
         state = run_osascript(f'tell application "{app}" to player state as string')
@@ -43,6 +65,7 @@ def get_status() -> dict:
             "title": track or app,
             "artist": artist or app,
             "volumePercent": vol_int,
+            **metrics,
         }
     return {
         "ok": True,
@@ -51,6 +74,7 @@ def get_status() -> dict:
         "title": "System Audio Ready",
         "artist": "macOS",
         "volumePercent": vol_int,
+        **metrics,
     }
 
 
