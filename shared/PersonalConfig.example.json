@@ -1,0 +1,22 @@
+{
+  "ownerName": "Kaushal",
+  "wakePhrase": "edith",
+  "requireBiometricOnLaunch": true,
+  "requirePinUnlock": true,
+  "requireWakeWord": true,
+  "speakActionConfirmations": true,
+  "pairingCodeHint": "Set your personal 6-digit pairing code in the app's EDITH Link tab",
+  "capabilities": {
+    "voiceListener": true,
+    "spokenNarration": true,
+    "musicControl": true,
+    "ownerLock": true,
+    "wakePhraseGate": true,
+    "crossDeviceLink": true,
+    "airpodsHeadGestures": true,
+    "hybridAIFallback": false,
+    "systemControls": false,
+    "callsAndMessages": false,
+    "calendarAndReminders": false
+  }
+}

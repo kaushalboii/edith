@@ -1,0 +1,32 @@
+# macOS & Xcode
+.DS_Store
+DerivedData/
+*.xcworkspace/xcuserdata/
+*.xcodeproj/xcuserdata/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# Swift Package Manager
+ios/Core/.build/
+ios/Core/.swiftpm/
+
+# Android & Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Personal secrets & owner config (keep private until open-source)
+PersonalConfig.json
+shared/PersonalConfig.json
+ios/App/Support/PersonalConfig.json
+android/app/src/main/assets/PersonalConfig.json
+.env
+.env.*
+*.key
+*.pem

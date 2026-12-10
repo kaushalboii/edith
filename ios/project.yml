@@ -1,0 +1,62 @@
+name: EDITH
+options:
+  bundleIdPrefix: com.kaushal.personal
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+
+packages:
+  EdithCore:
+    path: Core
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+schemes:
+  EDITH:
+    build:
+      targets:
+        EDITH: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+
+targets:
+  EDITH:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+    dependencies:
+      - package: EdithCore
+    info:
+      path: Support/Info.plist
+      properties:
+        CFBundleDisplayName: EDITH
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSMicrophoneUsageDescription: "EDITH listens to your voice commands to control your phone and speak confirmations."
+        NSSpeechRecognitionUsageDescription: "EDITH converts your voice into commands on-device."
+        NSAppleMusicUsageDescription: "EDITH plays, pauses, skips, and reads currently playing music when you ask."
+        NSFaceIDUsageDescription: "EDITH uses Face ID to restrict activation to your personal use."
+        NSMotionUsageDescription: "EDITH reads AirPods head motion for nod-to-confirm and shake-to-cancel."
+        NSLocalNetworkUsageDescription: "EDITH connects to your linked Android phone over local Wi-Fi via EDITH Link."
+        NSBonjourServices:
+          - "_edith-link._tcp"
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIBackgroundModes:
+          - audio
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kaushal.personal.edith
+        PRODUCT_NAME: EDITH
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: "NO"

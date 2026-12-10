@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EDITH · Personal Voice Phone Controller (iOS + Android)</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="pulse-dot"></span>
+      <span>EDITH</span>
+      <span class="badge">PERSONAL EDITION</span>
+    </div>
+    <nav class="nav-links">
+      <a href="#simulator">Live Simulator</a>
+      <a href="#architecture">How It Works</a>
+      <a href="#toggles">Toggles &amp; Security</a>
+      <a href="#setup">Setup</a>
+      <a href="https://github.com/kaushalboii/edith" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">iOS + ANDROID + AIRPODS · MUSIC-FIRST PHASE</p>
+        <h1>One personal voice assistant that controls your phones and speaks what it does.</h1>
+        <p class="subtitle">
+          Say <strong>"EDITH, pause the song"</strong> on your iPhone, AirPods, or Android. EDITH checks your personal
+          owner lock, honors your live capability toggles, executes instantly on-device or across <strong>EDITH Link</strong>,
+          and speaks back every action.
+        </p>
+        <div class="hero-actions">
+          <a class="btn primary" href="#simulator">Try Interactive Simulator</a>
+          <a class="btn ghost" href="#architecture">Explore Architecture</a>
+        </div>
+      </div>
+      <div class="hero-card">
+        <div class="chip-row">
+          <span class="chip ok">Music Control Active</span>
+          <span class="chip">Owner Locked</span>
+          <span class="chip">iOS ↔ Android Link</span>
+        </div>
+        <div class="waveform-box">
+          <div class="orb">
+            <div class="orb-ring"></div>
+            <span>EDITH</span>
+          </div>
+          <p class="sample-line">"EDITH, pause the song on my Android"</p>
+          <p class="sample-reply">→ Signed packet sent · Android paused · <em>"Paused the song."</em></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="simulator" class="section">
+      <div class="section-head">
+        <h2>Interactive EDITH Simulator</h2>
+        <p>Test the exact Command Router, Owner Lock, Capability Toggles, and Cross-Device iOS ↔ Android Link right in your browser.</p>
+      </div>
+
+      <div class="sim-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>1. Owner Gate &amp; Command Input</h3>
+            <button id="lockToggleBtn" class="mini-btn unlocked">Unlocked · Kaushal</button>
+          </div>
+
+          <div class="command-bar">
+            <input id="commandInput" type="text" placeholder='Try: "EDITH, pause the song" or "EDITH, next song on my Android"' />
+            <button id="runCommandBtn" class="btn primary">Run</button>
+          </div>
+
+          <div class="preset-chips">
+            <button class="chip-btn" data-cmd="EDITH, pause the song">Pause song</button>
+            <button class="chip-btn" data-cmd="EDITH, play music">Play music</button>
+            <button class="chip-btn" data-cmd="EDITH, next song">Next song</button>
+            <button class="chip-btn" data-cmd="EDITH, what is playing">What's playing?</button>
+            <button class="chip-btn" data-cmd="EDITH, set volume to 40">Volume 40%</button>
+            <button class="chip-btn" data-cmd="EDITH, pause the song on my Android">Pause Android</button>
+            <button class="chip-btn" data-cmd="EDITH, lock yourself">Lock EDITH</button>
+          </div>
+
+          <div class="reply-banner">
+            <span class="label">EDITH SAYS:</span>
+            <span id="edithReply">EDITH activated for Kaushal. Listening for music commands.</span>
+          </div>
+
+          <label class="voice-check">
+            <input type="checkbox" id="browserVoiceToggle" checked />
+            Speak EDITH's replies aloud using browser Speech Synthesis
+          </label>
+
+          <div class="log-box">
+            <div class="log-title">Live Action &amp; EDITH Link Log</div>
+            <ul id="activityLog"></ul>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>2. Linked Devices (EDITH Link v1)</h3>
+            <span class="tag">SHA-256 Token Verified</span>
+          </div>
+
+          <div class="device-card" id="iosCard">
+            <div class="device-top">
+              <strong>Kaushal's iPhone (iOS)</strong>
+              <span class="status-pill" id="iosStatus">PLAYING</span>
+            </div>
+            <div class="track-name" id="iosTrack">Starboy — The Weeknd</div>
+            <div class="vol-row">
+              <span>Volume: <strong id="iosVolLabel">65%</strong></span>
+              <div class="vol-bar"><div id="iosVolFill" style="width:65%"></div></div>
+            </div>
+          </div>
+
+          <div class="link-bridge">
+            <span>⇄ _edith-link._tcp :4848 · 30s Replay Window ⇄</span>
+          </div>
+
+          <div class="device-card" id="androidCard">
+            <div class="device-top">
+              <strong>Kaushal's Android</strong>
+              <span class="status-pill" id="androidStatus">PLAYING</span>
+            </div>
+            <div class="track-name" id="androidTrack">Midnight City — M83</div>
+            <div class="vol-row">
+              <span>Volume: <strong id="androidVolLabel">70%</strong></span>
+              <div class="vol-bar"><div id="androidVolFill" style="width:70%"></div></div>
+            </div>
+          </div>
+
+          <div class="toggles-mini">
+            <h4>3. Live Capability Toggles</h4>
+            <div id="simToggles" class="toggle-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture" class="section">
+      <div class="section-head">
+        <h2>How EDITH Works Across iOS &amp; Android</h2>
+        <p>Built music-first with a shared protocol, local zero-latency routing, and strict personal-use gates.</p>
+      </div>
+
+      <div class="flow-grid">
+        <div class="flow-step">
+          <span class="step-num">01</span>
+          <h4>Listen &amp; Wake Gate</h4>
+          <p>Continuous speech recognition (`SFSpeechRecognizer` on iOS, `SpeechRecognizer` on Android) drops mic audio while EDITH speaks so she never hears herself.</p>
+        </div>
+        <div class="flow-step">
+          <span class="step-num">02</span>
+          <h4>Personal Owner Lock</h4>
+          <p>Protected by Face ID / BiometricPrompt, salted SHA-256 PIN/passphrase in Keychain / Android Keystore, and an instant `"EDITH, lock yourself"` command.</p>
+        </div>
+        <div class="flow-step">
+          <span class="step-num">03</span>
+          <h4>Toggle Enforcement</h4>
+          <p>Every command passes `CapabilitySet` first. If Music Control or EDITH Link is toggled OFF, EDITH refuses politely and tells you which toggle blocked it.</p>
+        </div>
+        <div class="flow-step">
+          <span class="step-num">04</span>
+          <h4>Hybrid Router + Link</h4>
+          <p>Local `CommandRouter` executes music actions in 0ms. Cross-device commands sign an `edith-link/v1` packet over Wi-Fi/Relay. Optional AI handles freeform queries.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="toggles" class="section">
+      <div class="section-head">
+        <h2>Personal Security &amp; Modular Toggle Roadmap</h2>
+        <p>Start rock-solid with Music Control, then enable each new module when ready—while keeping personal config gitignored until open-sourcing.</p>
+      </div>
+
+      <div class="cards-2">
+        <div class="info-card">
+          <h3>Active Now · Phase 1 (Music-First)</h3>
+          <ul>
+            <li><strong>Music Control:</strong> Play, pause, skip, previous, what's playing, volume %, mute.</li>
+            <li><strong>Spoken Narration:</strong> Speaks every action clearly into your AirPods or speaker.</li>
+            <li><strong>Owner Biometric &amp; PIN Lock:</strong> Only activates after owner verification.</li>
+            <li><strong>Personal Wake-Phrase Gate:</strong> Custom wake phrase (`"edith"` or personal phrase).</li>
+            <li><strong>Cross-Device EDITH Link:</strong> Control Android from iPhone or iPhone from Android.</li>
+            <li><strong>AirPods Head Gestures:</strong> Nod to confirm, shake to cancel (`CMHeadphoneMotionManager`).</li>
+          </ul>
+        </div>
+        <div class="info-card">
+          <h3>Next Phases · Ready in Toggle Board</h3>
+          <ul>
+            <li><strong>System Controls:</strong> Wi-Fi, Bluetooth, brightness, flashlight, app launching.</li>
+            <li><strong>Calls &amp; Messages:</strong> Voice calls, SMS, and WhatsApp read/reply with nod confirm.</li>
+            <li><strong>Calendar &amp; Reminders:</strong> Read your day and add events or reminders hands-free.</li>
+            <li><strong>Open-Source Ready:</strong> Secrets live in Keychain / EncryptedSharedPreferences; `PersonalConfig.json` is gitignored so `git push` never leaks personal data.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="setup" class="section">
+      <div class="section-head">
+        <h2>Build &amp; Run on Your Phones</h2>
+        <p>Everything lives inside one clean repository.</p>
+      </div>
+
+      <div class="cards-3">
+        <div class="info-card">
+          <h3>iPhone (iOS)</h3>
+          <pre><code>cd ios
+xcodegen generate
+open EDITH.xcodeproj</code></pre>
+          <p>Run on iPhone 15+ / AirPods via Xcode or Sideloadly. Tests run via <code>swift test --package-path ios/Core</code>.</p>
+        </div>
+        <div class="info-card">
+          <h3>Android</h3>
+          <pre><code>cd android
+./gradlew testDebugUnitTest
+# or open android/ in Android Studio</code></pre>
+          <p>Grant Microphone + Biometrics, and optionally enable Notification Listener for rich Spotify/YouTube Music track titles.</p>
+        </div>
+        <div class="info-card">
+          <h3>Pair iOS ↔ Android</h3>
+          <pre><code>Tab: EDITH Link
+1. Enter same Pairing Secret
+2. Connect on same Wi-Fi (or Relay)
+3. Say "EDITH, pause on Android"</code></pre>
+          <p>Uses Bonjour/NSD <code>_edith-link._tcp</code> on port <code>4848</code> with SHA-256 request signing.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>EDITH Personal Edition · Built for Kaushal · Ready to open-source when you are.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
