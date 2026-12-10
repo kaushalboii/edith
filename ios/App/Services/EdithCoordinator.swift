@@ -153,6 +153,11 @@ final class EdithCoordinator: ObservableObject {
         followUpUntil = Date().addingTimeInterval(18)
 
         switch routed {
+        case .wakeAcknowledge:
+            let reply = settings.voiceStyle == .starkTactical
+                ? "Yes, \(settings.ownerName)? I'm listening."
+                : "Yes, \(settings.ownerName)?"
+            say(reply)
         case .lockEdith:
             stopEdith()
             auth.lockNow()

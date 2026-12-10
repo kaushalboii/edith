@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "E.D.I.T.H. Chrome Media Controller",
+  "version": "1.0.0",
+  "description": "Lets E.D.I.T.H. (kaushalboii.github.io/edith) control your open YouTube, YouTube Music, and Spotify Web tabs.",
+  "permissions": ["tabs", "scripting"],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "https://music.youtube.com/*",
+    "https://open.spotify.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://kaushalboii.github.io/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": ["content_bridge.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

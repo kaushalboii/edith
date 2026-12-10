@@ -8,6 +8,7 @@ import com.kaushal.personal.edith.core.DeviceTarget
 import com.kaushal.personal.edith.core.MusicIntent
 import com.kaushal.personal.edith.core.RoutedCommand
 import com.kaushal.personal.edith.core.StarkVoice
+import com.kaushal.personal.edith.core.VoiceStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -156,6 +157,14 @@ class EdithCoordinator(context: Context) {
         followUpUntilMs = System.currentTimeMillis() + 18_000L
 
         when (routed) {
+            RoutedCommand.WakeAcknowledge -> {
+                val reply = if (settings.voiceStyle == VoiceStyle.STARK_TACTICAL) {
+                    "Yes, ${settings.ownerName}? I'm listening."
+                } else {
+                    "Yes, ${settings.ownerName}?"
+                }
+                say(reply)
+            }
             RoutedCommand.LockEdith -> {
                 stopEdith()
                 auth.lockNow()

@@ -61,4 +61,14 @@ class EdithCoreTest {
         assertEquals(RoutedCommand.Music(MusicIntent.Pause, DeviceTarget.LOCAL), CommandRouter.route("EDITH kill the music", caps))
         assertEquals(RoutedCommand.LockEdith, CommandRouter.route("EDITH omega lock", caps))
     }
+
+    @Test
+    fun siriStyleWakeAcknowledgeAndFollowUp() {
+        val caps = CapabilitySet()
+        assertEquals(RoutedCommand.WakeAcknowledge, CommandRouter.route("Hey EDITH", caps))
+        assertEquals(
+            RoutedCommand.Music(MusicIntent.Pause, DeviceTarget.LOCAL),
+            CommandRouter.route("pause the song", caps, inFollowUpWindow = true)
+        )
+    }
 }

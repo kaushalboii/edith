@@ -76,8 +76,8 @@
     <div class="telemetry-bar">
       <div class="tele-item"><span>OWNER</span><strong>KAUSHAL</strong></div>
       <div class="tele-item"><span>GLASSES VOICE</span><strong id="teleVoice">AUTO FEMALE AI</strong></div>
-      <div class="tele-item"><span>ACOUSTICS</span><strong id="teleAcoustics">ARMED</strong></div>
-      <div class="tele-item"><span>STARK LINK</span><strong id="teleLink">iOS ↔ AND · SHA-256</strong></div>
+      <div class="tele-item"><span>MEDIA TARGET</span><strong id="teleMediaTarget">IN-BROWSER SYNTH</strong></div>
+      <div class="tele-item"><span>SIRI WINDOW</span><strong id="teleSiriState">WAKE WORD READY</strong></div>
       <div class="tele-item"><span>HUD THEME</span>
         <select id="themeSelect" class="tele-select">
           <option value="cyan">E.D.I.T.H. Cyan</option>
@@ -156,11 +156,12 @@
           </div>
 
           <div class="preset-chips">
-            <button class="chip-btn" data-cmd="EDITH, play music">▶ Acoustics Online</button>
-            <button class="chip-btn" data-cmd="EDITH, kill the music">⏸ Kill Music</button>
-            <button class="chip-btn" data-cmd="EDITH, next song">⏭ Next Track</button>
-            <button class="chip-btn" data-cmd="EDITH, previous song">⏮ Previous</button>
-            <button class="chip-btn" data-cmd="EDITH, set volume to 35">🔉 Gain 35%</button>
+            <button class="chip-btn" data-cmd="Hey EDITH">👋 "Hey EDITH"</button>
+            <button class="chip-btn" data-cmd="play music">▶ Play Music</button>
+            <button class="chip-btn" data-cmd="pause the song">⏸ Pause Song</button>
+            <button class="chip-btn" data-cmd="next song">⏭ Next Track</button>
+            <button class="chip-btn" data-cmd="previous song">⏮ Previous</button>
+            <button class="chip-btn" data-cmd="set volume to 35">🔉 Gain 35%</button>
             <button class="chip-btn" data-cmd="EDITH, status report">🛡 Diagnostics</button>
             <button class="chip-btn" data-cmd="EDITH, pause the song on my Android">📡 Pause Android</button>
             <button class="chip-btn" data-cmd="EDITH, omega lock">🔒 Omega Lock</button>
@@ -173,8 +174,9 @@
 
           <div class="audio-opts">
             <label class="check-row"><input type="checkbox" id="browserVoiceToggle" checked /> Spoken Narration (TTS)</label>
-            <label class="check-row"><input type="checkbox" id="realAudioToggle" checked /> Live Synth Music</label>
+            <label class="check-row"><input type="checkbox" id="realAudioToggle" checked /> Synth Fallback</label>
             <label class="check-row"><input type="checkbox" id="hudSfxToggle" checked /> Glasses Earpiece Chirp</label>
+            <button id="checkSystemBridgeBtn" class="stage-btn">🔌 Sync Chrome YouTube / Mac</button>
           </div>
 
           <div class="log-box">

@@ -113,4 +113,13 @@ final class EdithCoreTests: XCTestCase {
         )
         XCTAssertTrue(spoken.contains("Boss"))
     }
+
+    func testSiriStyleWakeAcknowledgeAndFollowUp() {
+        let caps = CapabilitySet()
+        XCTAssertEqual(CommandRouter.route(text: "Hey EDITH", capabilities: caps), .wakeAcknowledge)
+        XCTAssertEqual(
+            CommandRouter.route(text: "pause the song", capabilities: caps, inFollowUpWindow: true),
+            .music(.pause, target: .local)
+        )
+    }
 }

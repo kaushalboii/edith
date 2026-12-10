@@ -19,6 +19,7 @@ sealed class MusicIntent(val protocolAction: String) {
 }
 
 sealed class RoutedCommand {
+    data object WakeAcknowledge : RoutedCommand()
     data class Music(val intent: MusicIntent, val target: DeviceTarget) : RoutedCommand()
     data object Diagnostics : RoutedCommand()
     data object LockEdith : RoutedCommand()
@@ -26,6 +27,11 @@ sealed class RoutedCommand {
     data object WakeEdith : RoutedCommand()
     data class Blocked(val reason: String) : RoutedCommand()
     data class AiFallback(val query: String) : RoutedCommand()
+}
+
+sealed class UtteranceExtraction {
+    data object WakeWordOnly : UtteranceExtraction()
+    data class Command(val words: List<String>) : UtteranceExtraction()
 }
 
 object CommandRouter {
@@ -39,36 +45,44 @@ object CommandRouter {
             .split(Regex("[^a-z0-9]+"))
             .filter { it.isNotEmpty() }
 
-    fun extractUtterance(
+    fun extractUtteranceResult(
         text: String,
         personalWakePhrase: String,
         requireWakeWord: Boolean,
         inFollowUpWindow: Boolean = false
-    ): List<String>? {
+    ): UtteranceExtraction? {
         val words = tokenise(text)
         if (words.isEmpty()) return null
 
         val customTokens = tokenise(personalWakePhrase)
         val aliases = defaultWakeAliases + customTokens
 
-        var idx = if (words.first() in greetings) 1 else 0
+        val idx = if (words.first() in greetings) 1 else 0
 
         if (customTokens.isNotEmpty() && idx + customTokens.size <= words.size) {
             val slice = words.subList(idx, idx + customTokens.size)
             if (slice == customTokens) {
                 val tail = words.subList(idx + customTokens.size, words.size)
-                return tail.ifEmpty { null }
+                return if (tail.isEmpty()) UtteranceExtraction.WakeWordOnly else UtteranceExtraction.Command(tail)
             }
         }
 
         if (idx < words.size && words[idx] in aliases) {
             val tail = words.subList(idx + 1, words.size)
-            return tail.ifEmpty { null }
+            return if (tail.isEmpty()) UtteranceExtraction.WakeWordOnly else UtteranceExtraction.Command(tail)
         }
 
         if (requireWakeWord && !inFollowUpWindow) return null
-        return words
+        return UtteranceExtraction.Command(words)
     }
+
+    fun extractUtterance(
+        text: String,
+        personalWakePhrase: String,
+        requireWakeWord: Boolean,
+        inFollowUpWindow: Boolean = false
+    ): List<String>? =
+        (extractUtteranceResult(text, personalWakePhrase, requireWakeWord, inFollowUpWindow) as? UtteranceExtraction.Command)?.words
 
     fun route(
         text: String,
@@ -83,12 +97,17 @@ object CommandRouter {
             )
         }
 
-        val words = extractUtterance(
+        val extracted = extractUtteranceResult(
             text = text,
             personalWakePhrase = personalWakePhrase,
             requireWakeWord = capabilities[CapabilityKey.WAKE_PHRASE_GATE],
             inFollowUpWindow = inFollowUpWindow
         ) ?: return null
+
+        val words = when (extracted) {
+            UtteranceExtraction.WakeWordOnly -> return RoutedCommand.WakeAcknowledge
+            is UtteranceExtraction.Command -> extracted.words
+        }
 
         val joined = words.joinToString(" ")
 

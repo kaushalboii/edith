@@ -41,6 +41,7 @@ public enum MusicIntent: Equatable, Sendable {
 }
 
 public enum RoutedCommand: Equatable, Sendable {
+    case wakeAcknowledge
     case music(MusicIntent, target: DeviceTarget)
     case diagnostics
     case lockEdith
@@ -48,6 +49,11 @@ public enum RoutedCommand: Equatable, Sendable {
     case wakeEdith
     case blocked(reason: String)
     case aiFallback(query: String)
+}
+
+public enum UtteranceExtraction: Equatable, Sendable {
+    case wakeWordOnly
+    case command([String])
 }
 
 /// Instant, deterministic offline command router for music-first & personal security commands.
@@ -62,13 +68,14 @@ public enum CommandRouter {
             .filter { !$0.isEmpty }
     }
 
-    /// Strips optional greeting + personal wake phrase when required, returning remaining words.
-    public static func extractUtterance(
+    /// Strips optional greeting + personal wake phrase when required, returning remaining words
+    /// or `.wakeWordOnly` when the user only said "Hey EDITH".
+    public static func extractUtteranceResult(
         from text: String,
         personalWakePhrase: String,
         requireWakeWord: Bool,
         inFollowUpWindow: Bool = false
-    ) -> [String]? {
+    ) -> UtteranceExtraction? {
         let words = tokenise(text)
         guard !words.isEmpty else { return nil }
 
@@ -85,17 +92,34 @@ public enum CommandRouter {
             let slice = Array(words[idx..<(idx + customTokens.count)])
             if slice == customTokens {
                 let tail = Array(words[(idx + customTokens.count)...])
-                return tail.isEmpty ? nil : tail
+                return tail.isEmpty ? .wakeWordOnly : .command(tail)
             }
         }
 
         // Check single-word wake alias
         if idx < words.count, aliases.contains(words[idx]) {
             let tail = Array(words[(idx + 1)...])
-            return tail.isEmpty ? nil : tail
+            return tail.isEmpty ? .wakeWordOnly : .command(tail)
         }
 
         if requireWakeWord && !inFollowUpWindow {
+            return nil
+        }
+        return .command(words)
+    }
+
+    public static func extractUtterance(
+        from text: String,
+        personalWakePhrase: String,
+        requireWakeWord: Bool,
+        inFollowUpWindow: Bool = false
+    ) -> [String]? {
+        guard case let .command(words) = extractUtteranceResult(
+            from: text,
+            personalWakePhrase: personalWakePhrase,
+            requireWakeWord: requireWakeWord,
+            inFollowUpWindow: inFollowUpWindow
+        ) else {
             return nil
         }
         return words
@@ -113,13 +137,21 @@ public enum CommandRouter {
         }
 
         let requireWake = capabilities[.wakePhraseGate]
-        guard let words = extractUtterance(
+        guard let extracted = extractUtteranceResult(
             from: text,
             personalWakePhrase: personalWakePhrase,
             requireWakeWord: requireWake,
             inFollowUpWindow: inFollowUpWindow
         ) else {
             return nil
+        }
+
+        let words: [String]
+        switch extracted {
+        case .wakeWordOnly:
+            return .wakeAcknowledge
+        case .command(let w):
+            words = w
         }
 
         let joined = words.joined(separator: " ")
