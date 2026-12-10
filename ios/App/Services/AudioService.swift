@@ -8,6 +8,7 @@ final class AudioService: NSObject, ObservableObject, AVSpeechSynthesizerDelegat
 
     private let synth = AVSpeechSynthesizer()
     private var keepAlivePlayer: AVAudioPlayer?
+    private var chimePlayer: AVAudioPlayer?
 
     override init() {
         super.init()
@@ -53,12 +54,68 @@ final class AudioService: NSObject, ObservableObject, AVSpeechSynthesizerDelegat
         if synth.isSpeaking {
             synth.stopSpeaking(at: .immediate)
         }
+        playGlassesChime()
         let utterance = AVSpeechUtterance(string: trimmed)
         utterance.rate = Float(min(max(rate, 0.35), 0.65))
-        utterance.pitchMultiplier = 1.02
-        utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
+        utterance.pitchMultiplier = 1.04
+        utterance.voice = Self.preferredEdithVoice()
         setSpeaking(true)
         synth.speak(utterance)
+    }
+
+    private func playGlassesChime() {
+        guard let player = try? AVAudioPlayer(data: Self.glassesChimeWAV()) else { return }
+        player.volume = 0.25
+        player.play()
+        chimePlayer = player
+    }
+
+    /// Selects Apple's highest-quality female neural/enhanced voice for E.D.I.T.H.
+    private static func preferredEdithVoice() -> AVSpeechSynthesisVoice? {
+        let preferredNames = ["ava", "zoe", "samantha", "allison", "serena", "nicky"]
+        let englishVoices = AVSpeechSynthesisVoice.speechVoices().filter {
+            $0.language.hasPrefix("en")
+        }
+        let sorted = englishVoices.sorted { a, b in
+            let aScore = (a.quality == .premium ? 20 : (a.quality == .enhanced ? 10 : 0))
+                + (preferredNames.contains(where: { a.name.lowercased().contains($0) }) ? 5 : 0)
+            let bScore = (b.quality == .premium ? 20 : (b.quality == .enhanced ? 10 : 0))
+                + (preferredNames.contains(where: { b.name.lowercased().contains($0) }) ? 5 : 0)
+            return aScore > bScore
+        }
+        return sorted.first ?? AVSpeechSynthesisVoice(language: "en-US")
+    }
+
+    private static func glassesChimeWAV() -> Data {
+        let sampleRate = 22050
+        let duration = 0.09
+        let numSamples = Int(Double(sampleRate) * duration)
+        let dataSize = numSamples * 2
+        var data = Data(capacity: 44 + dataSize)
+        func appendLE<T: FixedWidthInteger>(_ v: T) {
+            var le = v.littleEndian
+            data.append(Data(bytes: &le, count: MemoryLayout<T>.size))
+        }
+        data.append(contentsOf: "RIFF".utf8)
+        appendLE(UInt32(36 + dataSize))
+        data.append(contentsOf: "WAVEfmt ".utf8)
+        appendLE(UInt32(16))
+        appendLE(UInt16(1))
+        appendLE(UInt16(1))
+        appendLE(UInt32(sampleRate))
+        appendLE(UInt32(sampleRate * 2))
+        appendLE(UInt16(2))
+        appendLE(UInt16(16))
+        data.append(contentsOf: "data".utf8)
+        appendLE(UInt32(dataSize))
+        for i in 0..<numSamples {
+            let t = Double(i) / Double(sampleRate)
+            let env = 1.0 - (Double(i) / Double(numSamples))
+            let freq = 880.0 + (440.0 * (Double(i) / Double(numSamples)))
+            let sample = Int16(sin(2.0 * .pi * freq * t) * env * 14000.0)
+            appendLE(sample)
+        }
+        return data
     }
 
     func stopSpeaking() {

@@ -2,6 +2,8 @@ package com.kaushal.personal.edith.services
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -40,6 +42,7 @@ class VoiceService(
         tts = TextToSpeech(context) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 tts?.language = Locale.US
+                selectEdithGlassesVoice()
                 ttsReady = true
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
@@ -87,8 +90,28 @@ class VoiceService(
     fun speak(text: String, rate: Float = 1.05f) {
         if (!ttsReady || text.isBlank()) return
         suppressed = true
+        try {
+            ToneGenerator(AudioManager.STREAM_MUSIC, 35).startTone(ToneGenerator.TONE_PROP_BEEP, 55)
+        } catch (_: Exception) {}
+        tts?.setPitch(1.04f)
         tts?.setSpeechRate(rate.coerceIn(0.6f, 1.5f))
         tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, UUID.randomUUID().toString())
+    }
+
+    private fun selectEdithGlassesVoice() {
+        val voices = tts?.voices ?: return
+        val preferred = voices.firstOrNull { v ->
+            v.locale.language == "en" &&
+                (v.name.contains("sfg", ignoreCase = true) ||
+                    v.name.contains("tpf", ignoreCase = true) ||
+                    v.name.contains("iol", ignoreCase = true) ||
+                    v.name.contains("female", ignoreCase = true))
+        } ?: voices.firstOrNull { v ->
+            v.locale == Locale.US && !v.isNetworkConnectionRequired
+        }
+        if (preferred != null) {
+            tts?.voice = preferred
+        }
     }
 
     fun shutdown() {

@@ -3,12 +3,60 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>E.D.I.T.H. · Stark Tactical OS (iOS + Android + AirPods)</title>
+  <title>E.D.I.T.H. · Stark Glasses Voice OS (iOS + Android + Web)</title>
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body data-theme="cyan">
   <div class="hud-scanlines"></div>
   <div id="edgeGlow" class="edge-glow"></div>
+
+  <!-- Full-Screen Interactive E.D.I.T.H. Glasses AR HUD Overlay -->
+  <div id="arOverlay" class="ar-overlay hidden">
+    <video id="arVideo" class="ar-video" autoplay playsinline muted></video>
+    <div id="arFallbackGrid" class="ar-grid"></div>
+    <div id="arReticle" class="ar-reticle">
+      <div class="reticle-ring"></div>
+      <span id="reticleTag">SCANNING // KAUSHAL</span>
+    </div>
+
+    <div class="ar-hud-top">
+      <div>
+        <div class="ar-badge">E.D.I.T.H. TACTICAL GLASSES // LIVE HUD</div>
+        <div id="arStatusLine" class="ar-sub">ACOUSTICS STANDBY · SAY "EDITH..."</div>
+      </div>
+      <div class="ar-top-btns">
+        <button id="arCamBtn" class="stage-btn">📷 Toggle Camera AR</button>
+        <button id="arCloseBtn" class="tiny-lock">EXIT GLASSES</button>
+      </div>
+    </div>
+
+    <div class="ar-hotspots">
+      <button class="ar-node" data-label="ACOUSTICS // PLAY OR PAUSE" data-cmd-toggle="music">
+        <strong>ACOUSTICS</strong>
+        <span id="arMusicState">PAUSED</span>
+      </button>
+      <button class="ar-node" data-label="ADVANCE TRACK" data-cmd="EDITH, next song">
+        <strong>NEXT TRACK</strong>
+        <span>SKIP ▶▶</span>
+      </button>
+      <button class="ar-node" data-label="STARK LINK // ANDROID" data-cmd="EDITH, pause the song on my Android">
+        <strong>STARK LINK</strong>
+        <span>PAUSE ANDROID</span>
+      </button>
+      <button class="ar-node" data-label="SYSTEM DIAGNOSTICS" data-cmd="EDITH, status report">
+        <strong>DIAGNOSTICS</strong>
+        <span>RUN CHECK</span>
+      </button>
+    </div>
+
+    <div class="ar-bottom">
+      <div id="arReplyBox" class="ar-reply">"Hello, Boss. E.D.I.T.H. tactical glasses online."</div>
+      <div class="ar-controls">
+        <button id="arVoiceTestBtn" class="btn primary">🎙 Test E.D.I.T.H. Voice</button>
+        <button id="arMicBtn" class="mic-pill">🎙 Speak Now</button>
+      </div>
+    </div>
+  </div>
 
   <header class="topbar">
     <div class="brand">
@@ -17,35 +65,39 @@
       <span class="badge">MK-85 PERSONAL</span>
     </div>
     <nav class="nav-links">
-      <a href="#playground">Tactical Cockpit</a>
+      <button id="openGlassesBtn" class="glasses-launch">🕶 Put On E.D.I.T.H. Glasses</button>
+      <a href="#playground">Cockpit</a>
       <a href="#pipeline">Diagnostics</a>
-      <a href="#airpods-hud">Arc &amp; AirPods</a>
-      <a href="#setup">Deploy</a>
       <a href="https://github.com/kaushalboii/edith" target="_blank" rel="noopener">GitHub</a>
     </nav>
   </header>
 
   <main>
-    <!-- Tactical Telemetry Ribbon -->
     <div class="telemetry-bar">
       <div class="tele-item"><span>OWNER</span><strong>KAUSHAL</strong></div>
-      <div class="tele-item"><span>ARC CORE</span><strong id="teleArc">99.4% ONLINE</strong></div>
+      <div class="tele-item"><span>GLASSES VOICE</span><strong id="teleVoice">AUTO FEMALE AI</strong></div>
       <div class="tele-item"><span>ACOUSTICS</span><strong id="teleAcoustics">ARMED</strong></div>
       <div class="tele-item"><span>STARK LINK</span><strong id="teleLink">iOS ↔ AND · SHA-256</strong></div>
-      <div class="tele-item"><span>SHIELD</span><strong id="teleShield">BIOMETRIC + PIN</strong></div>
+      <div class="tele-item"><span>HUD THEME</span>
+        <select id="themeSelect" class="tele-select">
+          <option value="cyan">E.D.I.T.H. Cyan</option>
+          <option value="mk85">Mark 85 Gold/Red</option>
+          <option value="stealth">Stealth Ice</option>
+        </select>
+      </div>
     </div>
 
     <section class="hero">
       <div class="hero-copy">
-        <p class="eyebrow">EVEN DEAD, I'M THE HERO · PERSONAL VOICE COMMAND OS</p>
-        <h1>Tony Stark's E.D.I.T.H., built for your iPhone, AirPods &amp; Android.</h1>
+        <p class="eyebrow">EVEN DEAD, I'M THE HERO · REAL E.D.I.T.H. GLASSES VOICE</p>
+        <h1>Put on E.D.I.T.H. Control your phones. Hear her real voice.</h1>
         <p class="subtitle">
           Say <strong>"EDITH, kill the music"</strong> or <strong>"EDITH, pause the song on my Android"</strong>.
-          Protected by biometric clearance, a personal PIN, and live subsystem toggles—speaking back every
-          tactical action into your ear.
+          Auto-selects the sharpest female neural voice, plays the Stark glasses earpiece chirp, controls real
+          music playback, and locks exclusively to <strong>Kaushal</strong>.
         </p>
         <div class="hero-actions">
-          <a class="btn primary" href="#playground">Enter Tactical Cockpit</a>
+          <button id="activateGlassesVoiceBtn" class="btn primary">🕶 Activate Glasses &amp; Hear E.D.I.T.H.</button>
           <button id="heroDemoBtn" class="btn ghost">▶ Run Stark Flight Check</button>
         </div>
       </div>
@@ -71,24 +123,29 @@
     <section id="playground" class="section">
       <div class="section-head">
         <h2>E.D.I.T.H. Tactical Cockpit</h2>
-        <p>Live Web Audio music synthesizer, Stark UI sound effects, voice mic recognition, and dual iOS ↔ Android phone control.</p>
+        <p>Pick E.D.I.T.H.'s glasses voice, turn on Continuous VOX hands-free listening, control live synth music, and inspect iOS ↔ Android Stark Link.</p>
       </div>
 
       <div class="playground-grid">
-        <!-- Left: Stark Voice + Audio Deck -->
         <div class="panel hud-card">
           <div class="panel-top">
             <div>
-              <h3>VOX &amp; ACOUSTICS CONSOLE</h3>
-              <p class="muted-sm">Real synth audio + browser mic + Stark tactical TTS</p>
+              <h3>VOX &amp; E.D.I.T.H. GLASSES VOICE</h3>
+              <p class="muted-sm">Auto-picks female neural voice + earpiece chirp + live synth music</p>
             </div>
             <div class="top-controls">
-              <select id="voiceStyleSelect" class="hud-select">
-                <option value="stark">Stark Tactical ("Boss")</option>
-                <option value="concise">Concise Standard</option>
-              </select>
               <button id="micBtn" class="mic-pill">🎙 VOX MIC</button>
+              <button id="continuousMicBtn" class="stage-btn">🔁 Hands-Free VOX: OFF</button>
             </div>
+          </div>
+
+          <div class="voice-config-row">
+            <select id="voiceSelect" class="hud-select" title="E.D.I.T.H. Voice"></select>
+            <select id="voiceStyleSelect" class="hud-select">
+              <option value="stark">Stark Tactical ("Boss")</option>
+              <option value="concise">Concise Standard</option>
+            </select>
+            <button id="testVoiceBtn" class="stage-btn">🔊 Test Glasses Voice</button>
           </div>
 
           <canvas id="waveCanvas" width="600" height="84" class="wave-canvas"></canvas>
@@ -111,22 +168,13 @@
 
           <div class="reply-banner">
             <span class="label">E.D.I.T.H. //</span>
-            <span id="edithReply">Standing by, Boss. Tap "▶ Acoustics Online" or speak a command.</span>
+            <span id="edithReply">Click "🕶 Activate Glasses &amp; Hear E.D.I.T.H." to calibrate her voice and audio.</span>
           </div>
 
           <div class="audio-opts">
-            <label class="check-row">
-              <input type="checkbox" id="browserVoiceToggle" checked />
-              Spoken Narration (TTS)
-            </label>
-            <label class="check-row">
-              <input type="checkbox" id="realAudioToggle" checked />
-              Live Synth Music
-            </label>
-            <label class="check-row">
-              <input type="checkbox" id="hudSfxToggle" checked />
-              Stark HUD SFX
-            </label>
+            <label class="check-row"><input type="checkbox" id="browserVoiceToggle" checked /> Spoken Narration (TTS)</label>
+            <label class="check-row"><input type="checkbox" id="realAudioToggle" checked /> Live Synth Music</label>
+            <label class="check-row"><input type="checkbox" id="hudSfxToggle" checked /> Glasses Earpiece Chirp</label>
           </div>
 
           <div class="log-box">
@@ -138,7 +186,7 @@
           </div>
         </div>
 
-        <!-- Right: Dual-Device Suit Phone Simulator -->
+        <!-- Dual-Device Suit Phone Simulator -->
         <div class="phone-shell">
           <div class="phone-notch"><span class="dynamic-island"></span></div>
 
@@ -184,7 +232,7 @@
                 <div id="mwArtist" class="mw-artist">Kaushal's Suit Audio</div>
                 <div class="vol-row">
                   <span>Gain <strong id="mwVolLabel">65%</strong></span>
-                  <div class="vol-bar"><div id="mwVolFill" style="width:65%"></div></div>
+                  <input id="volSlider" type="range" min="0" max="100" value="65" class="vol-slider" />
                 </div>
                 <div class="mw-controls">
                   <button data-cmd="EDITH, previous song" class="mw-btn">⏮</button>
@@ -237,40 +285,10 @@
         <button class="pipe-node" data-stage="1"><span>02</span> Biometric Shield</button>
         <button class="pipe-node" data-stage="2"><span>03</span> Subsystem Matrix</button>
         <button class="pipe-node" data-stage="3"><span>04</span> Stark Link v1</button>
-        <button class="pipe-node" data-stage="4"><span>05</span> Tactical Voice</button>
+        <button class="pipe-node" data-stage="4"><span>05</span> Glasses Voice</button>
       </div>
 
       <div id="stageInspector" class="stage-inspector hud-card"></div>
-    </section>
-
-    <section id="setup" class="section">
-      <div class="section-head">
-        <h2>Deploy to Your Devices</h2>
-      </div>
-
-      <div class="cards-3">
-        <div class="info-card hud-card">
-          <h3>iOS Suit (AirPods + Arc HUD)</h3>
-          <p class="muted-sm">Rotating <code>ArcReactorView</code>, 3D <code>AirPodsPro.usdz</code>, Face ID, Apple Music &amp; Stark Link.</p>
-          <pre><code>cd ios
-xcodegen generate
-swift test --package-path Core</code></pre>
-        </div>
-        <div class="info-card hud-card">
-          <h3>Android Rig</h3>
-          <p class="muted-sm">Compose <code>ArcReactorOrb</code>, <code>BiometricPrompt</code>, system-wide <code>MediaSession</code> &amp; TTS.</p>
-          <pre><code>cd android
-gradle testDebugUnitTest
-gradle assembleDebug</code></pre>
-        </div>
-        <div class="info-card hud-card">
-          <h3>Stark Voice Commands</h3>
-          <p class="muted-sm">Instant offline routing with zero server dependency.</p>
-          <pre><code>"EDITH, kill the music"
-"EDITH, status report"
-"EDITH, omega lock"</code></pre>
-        </div>
-      </div>
     </section>
   </main>
 
