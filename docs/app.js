@@ -1,925 +1,836 @@
-// E.D.I.T.H. Web + Chrome All-Tabs Voice OS (Siri-style Wake Flow)
+// E.D.I.T.H. Personal Glasses Web OS — Pure E.D.I.T.H. + Chrome All-Tabs + Siri Voice Flow
+
+const STORAGE_CAPS = "edith_caps_v2";
+const STORAGE_LOCK_HASH = "edith_owner_hash_v2";
+const STORAGE_LOCK_SALT = "edith_owner_salt_v2";
 
 const state = {
   ownerName: "Kaushal",
   locked: false,
-  voiceStyle: "stark",
-  selectedVoiceURI: "auto",
-  continuousVox: false,
+  alwaysListening: false,
+  isListening: false,
   isSpeaking: false,
   siriWindowUntil: 0,
-  chromeExtReady: false,
-  macBridgeReady: false,
-  arOpen: false,
-  arCamStream: null,
-  chromeTabs: [],
+  siriTimer: null,
+  speakSafetyTimer: null,
+  selectedVoiceURI: "auto",
+  extConnected: false,
+  tabs: [],
   activeMediaTabId: null,
-  capabilities: {
-    voiceListener: true,
+  activeMediaTitle: "",
+  activeMediaPlaying: false,
+  activeMediaVolume: 100,
+  capabilities: loadCapabilities()
+};
+
+const CAP_META = [
+  { key: "wakePhraseGate", label: "Siri Wake Gate (Require \"Hey EDITH\")" },
+  { key: "spokenNarration", label: "Spoken Confirmation (Glasses Voice)" },
+  { key: "musicControl", label: "Media Control (YouTube / Spotify / Web)" },
+  { key: "tabControl", label: "All Chrome Tabs (Switch / Mute / Open / Close)" },
+  { key: "ownerLock", label: "Personal Passcode Lock" }
+];
+
+function loadCapabilities() {
+  const defaults = {
+    wakePhraseGate: true,
     spokenNarration: true,
     musicControl: true,
     tabControl: true,
-    ownerLock: true,
-    wakePhraseGate: true
-  },
-  media: {
-    playing: false,
-    title: "",
-    artist: "",
-    volume: 65,
-    trackIndex: 0,
-    synthTracks: [
-      { title: "Back in Black (Synth Fallback)", artist: "Load Chrome Extension for real tabs", notes: [220, 261.63, 329.63, 392.0], tempoMs: 340 },
-      { title: "Arc Reactor Pulse (Synth Fallback)", artist: "Load Chrome Extension for real tabs", notes: [293.66, 349.23, 440.0, 523.25], tempoMs: 300 },
-      { title: "Nightcall Arp (Synth Fallback)", artist: "Load Chrome Extension for real tabs", notes: [246.94, 311.13, 369.99, 493.88], tempoMs: 320 }
-    ]
+    ownerLock: false
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_CAPS) || "null");
+    return saved ? { ...defaults, ...saved } : defaults;
+  } catch {
+    return defaults;
   }
-};
+}
 
-const capMeta = {
-  voiceListener: "VOX · Voice Listener",
-  spokenNarration: "Spoken Confirmation (Glasses Voice)",
-  musicControl: "Acoustics · Chrome & System Media",
-  tabControl: "Chrome All-Tabs Control (Switch/Mute/Open/Close)",
-  ownerLock: "Biometric + PIN Shield",
-  wakePhraseGate: "Siri Wake Gate (\"Hey EDITH\")"
-};
+function saveCapabilities() {
+  localStorage.setItem(STORAGE_CAPS, JSON.stringify(state.capabilities));
+}
 
-// --- Chrome Extension & Mac Bridge Transport ---
-const pendingExtRequests = new Map();
+async function sha256Hex(text) {
+  if (window.crypto && window.crypto.subtle) {
+    const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  return btoa(text);
+}
+
+function hasPasscodeConfigured() {
+  return Boolean(localStorage.getItem(STORAGE_LOCK_HASH));
+}
+
+// --- Chrome Extension Transport (with handshake & 3s timeout) ---
+const pendingExt = new Map();
 
 window.addEventListener("message", (event) => {
   if (event.source !== window || !event.data) return;
   if (event.data.source === "edith-extension-ready") {
-    state.chromeExtReady = true;
-    probeSystemMedia();
+    state.extConnected = true;
+    refreshChromeState();
     return;
   }
   if (event.data.source === "edith-extension") {
-    const resolver = pendingExtRequests.get(event.data.requestId);
-    if (resolver) {
-      pendingExtRequests.delete(event.data.requestId);
-      resolver(event.data.response);
+    const fn = pendingExt.get(event.data.requestId);
+    if (fn) {
+      pendingExt.delete(event.data.requestId);
+      fn(event.data.response);
     }
   }
 });
 
-function sendToChromeExtension(action, argument = "", tabId = null) {
+function callExtension(action, argument = "", tabId = null) {
   return new Promise((resolve) => {
     const requestId = "req-" + Math.random().toString(36).slice(2);
     const timer = setTimeout(() => {
-      pendingExtRequests.delete(requestId);
-      resolve({ ok: false, timeout: true });
-    }, 1000);
+      pendingExt.delete(requestId);
+      resolve({ ok: false, timeout: true, message: "Chrome extension timed out." });
+    }, 3000);
 
-    pendingExtRequests.set(requestId, (resp) => {
+    pendingExt.set(requestId, (resp) => {
       clearTimeout(timer);
-      resolve(resp);
+      resolve(resp || { ok: false });
     });
+
     window.postMessage({ source: "edith-web", requestId, action, argument, tabId }, "*");
   });
 }
 
-async function sendToMacBridge(action = null, argument = "") {
-  try {
-    const opts = action
-      ? {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action, argument })
-        }
-      : { method: "GET" };
-    const resp = await fetch("http://127.0.0.1:4849", opts);
-    if (!resp.ok) return { ok: false };
-    state.macBridgeReady = true;
-    return await resp.json();
-  } catch {
-    state.macBridgeReady = false;
-    return { ok: false };
-  }
-}
-
-async function probeSystemMedia() {
-  const ext = await sendToChromeExtension("ping");
-  if (ext && ext.ok) {
-    state.chromeExtReady = true;
-    state.chromeTabs = ext.tabs || [];
-    if (ext.mediaTab) {
-      state.activeMediaTabId = ext.mediaTab.id;
-      state.media.title = ext.mediaTab.title;
-      state.media.artist = "Chrome Active Media Tab";
-      state.media.playing = Boolean(ext.mediaTab.playing);
-      if (typeof ext.mediaTab.volumePercent === "number") state.media.volume = ext.mediaTab.volumePercent;
-    } else {
-      state.media.title = `${state.chromeTabs.length} Chrome tabs connected`;
-      state.media.artist = "Open YouTube or Spotify in any tab";
-      state.media.playing = false;
+async function refreshChromeState() {
+  const res = await callExtension("ping");
+  if (res && res.ok) {
+    state.extConnected = true;
+    state.tabs = Array.isArray(res.tabs) ? res.tabs : [];
+    if (res.mediaTab) {
+      state.activeMediaTabId = res.mediaTab.id;
+      state.activeMediaTitle = res.mediaTab.title || "Chrome Media";
+      state.activeMediaPlaying = Boolean(res.mediaTab.playing);
+      if (typeof res.mediaTab.volumePercent === "number") {
+        state.activeMediaVolume = res.mediaTab.volumePercent;
+      }
+    } else if (state.tabs.length > 0) {
+      state.activeMediaTitle = "No media tab playing";
+      state.activeMediaPlaying = false;
     }
-    renderAll();
-    return;
+  } else {
+    state.extConnected = false;
   }
-
-  const mac = await sendToMacBridge(null);
-  if (mac && mac.ok) {
-    state.macBridgeReady = true;
-    state.media.title = mac.title || "macOS System Audio";
-    state.media.artist = mac.artist || "macOS Bridge";
-    state.media.playing = Boolean(mac.playing);
-    if (typeof mac.volumePercent === "number") state.media.volume = mac.volumePercent;
-  }
-  renderAll();
+  renderUI();
 }
 
-async function dispatchMediaAction(action, argument = "", explicitTabId = null) {
-  const ext = await sendToChromeExtension(action, argument, explicitTabId || state.activeMediaTabId);
-  if (ext && ext.ok) {
-    state.chromeExtReady = true;
-    if (ext.tabId) state.activeMediaTabId = ext.tabId;
-    if (ext.title) {
-      state.media.title = ext.title;
-      state.media.artist = "Chrome Media Tab";
-    }
-    state.media.playing = Boolean(ext.playing);
-    if (typeof ext.volumePercent === "number") state.media.volume = ext.volumePercent;
-    await refreshTabsQuiet();
-    return { handled: true, source: "Chrome", title: state.media.title };
-  }
-
-  const mac = await sendToMacBridge(action, argument);
-  if (mac && mac.ok) {
-    state.macBridgeReady = true;
-    if (typeof mac.playing === "boolean") state.media.playing = mac.playing;
-    if (mac.title) {
-      state.media.title = mac.title;
-      state.media.artist = mac.artist || mac.source || "macOS";
-    }
-    if (typeof mac.volumePercent === "number") state.media.volume = mac.volumePercent;
-    return { handled: true, source: mac.source || "Mac", title: state.media.title };
-  }
-
-  return { handled: false };
-}
-
-async function refreshTabsQuiet() {
-  const res = await sendToChromeExtension("listTabs");
-  if (res && res.ok && Array.isArray(res.tabs)) {
-    state.chromeExtReady = true;
-    state.chromeTabs = res.tabs;
-  }
-}
-
-// --- Smart E.D.I.T.H. Glasses Female Voice Selector ---
-let availableVoices = [];
-const preferredFemaleNames = [
+// --- Glasses Female Voice + Safe Chime ---
+let voicesCache = [];
+const FEMALE_HINTS = [
   "ava", "zoe", "samantha", "aria", "jenny", "google us english",
   "google uk english female", "serena", "allison", "victoria", "karen", "moira", "siri"
 ];
 
-function scoreEdithVoice(v) {
-  const name = (v.name || "").toLowerCase();
-  const lang = (v.lang || "").toLowerCase();
-  let score = lang.startsWith("en") ? 10 : 0;
-  if (lang === "en-us" || lang === "en-gb") score += 4;
-  if (name.includes("natural") || name.includes("premium") || name.includes("enhanced")) score += 12;
-  if (preferredFemaleNames.some((n) => name.includes(n))) score += 15;
-  if (name.includes("male") && !name.includes("female")) score -= 20;
-  if (["daniel", "alex", "fred", "aaron", "arthur", "rishi"].some((m) => name.includes(m))) score -= 18;
-  return score;
+function scoreVoice(v) {
+  const n = (v.name || "").toLowerCase();
+  const l = (v.lang || "").toLowerCase();
+  let s = l.startsWith("en") ? 10 : 0;
+  if (l === "en-us" || l === "en-gb") s += 4;
+  if (n.includes("natural") || n.includes("premium") || n.includes("enhanced")) s += 14;
+  if (FEMALE_HINTS.some((h) => n.includes(h))) s += 16;
+  if (n.includes("male") && !n.includes("female")) s -= 20;
+  if (["daniel", "alex", "fred", "aaron", "arthur", "rishi"].some((m) => n.includes(m))) s -= 18;
+  return s;
 }
 
-function populateVoices() {
+function loadVoices() {
   if (!("speechSynthesis" in window)) return;
-  const voices = window.speechSynthesis.getVoices();
-  if (!voices.length) return;
-  availableVoices = [...voices].sort((a, b) => scoreEdithVoice(b) - scoreEdithVoice(a));
+  const raw = window.speechSynthesis.getVoices();
+  if (!raw.length) return;
+  voicesCache = [...raw].sort((a, b) => scoreVoice(b) - scoreVoice(a));
   const sel = document.getElementById("voiceSelect");
-  sel.innerHTML = `<option value="auto">Auto: Best E.D.I.T.H. Glasses Voice</option>`;
-  availableVoices.filter((v) => v.lang.toLowerCase().startsWith("en")).slice(0, 18).forEach((v) => {
+  sel.innerHTML = `<option value="auto">Auto: E.D.I.T.H. Glasses Voice</option>`;
+  voicesCache.filter((v) => v.lang.toLowerCase().startsWith("en")).slice(0, 16).forEach((v) => {
     const opt = document.createElement("option");
     opt.value = v.voiceURI;
     opt.textContent = `${v.name} (${v.lang})`;
     sel.appendChild(opt);
   });
-  const best = pickEdithVoice();
-  if (best) {
-    document.getElementById("teleVoice").textContent = best.name.split(" ")[0].toUpperCase();
-  }
 }
 
-function pickEdithVoice() {
-  if (!availableVoices.length) return null;
+function chosenVoice() {
+  if (!voicesCache.length) return null;
   if (state.selectedVoiceURI !== "auto") {
-    return availableVoices.find((v) => v.voiceURI === state.selectedVoiceURI) || availableVoices[0];
+    return voicesCache.find((v) => v.voiceURI === state.selectedVoiceURI) || voicesCache[0];
   }
-  return availableVoices[0];
+  return voicesCache[0];
 }
 
 if ("speechSynthesis" in window) {
-  populateVoices();
-  window.speechSynthesis.onvoiceschanged = populateVoices;
+  loadVoices();
+  window.speechSynthesis.onvoiceschanged = loadVoices;
 }
 
-// --- Web Audio Engine (Glasses Chirp + Synth Fallback) ---
 let audioCtx = null;
-let synthTimer = null;
-let stepIdx = 0;
-
-function getAudioCtx() {
-  if (!audioCtx) {
+function playChime(kind = "ok") {
+  if (!document.getElementById("chimeToggle").checked) return;
+  try {
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (AC) audioCtx = new AC();
-  }
-  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
-  return audioCtx;
-}
-
-function playGlassesChime(kind = "ok") {
-  if (!document.getElementById("hudSfxToggle").checked) return;
-  const ctx = getAudioCtx();
-  if (!ctx) return;
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = "sine";
-  if (kind === "lock") {
-    osc.frequency.setValueAtTime(640, now);
-    osc.frequency.exponentialRampToValueAtTime(220, now + 0.14);
-  } else if (kind === "boot") {
-    osc.frequency.setValueAtTime(520, now);
-    osc.frequency.exponentialRampToValueAtTime(1320, now + 0.18);
-  } else {
-    osc.frequency.setValueAtTime(880, now);
-    osc.frequency.exponentialRampToValueAtTime(1320, now + 0.09);
-  }
-  gain.gain.setValueAtTime(0.055, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + 0.2);
-}
-
-function syncAudioEngine() {
-  const synthOn = document.getElementById("realAudioToggle").checked && !state.chromeExtReady && !state.macBridgeReady;
-  if (!synthOn || !state.media.playing) {
-    if (synthTimer) { clearInterval(synthTimer); synthTimer = null; }
-    return;
-  }
-  const track = state.media.synthTracks[state.media.trackIndex];
-  const ctx = getAudioCtx();
-  if (!ctx) return;
-
-  if (synthTimer) clearInterval(synthTimer);
-  synthTimer = setInterval(() => {
-    if (!state.media.playing || state.chromeExtReady || state.macBridgeReady || !document.getElementById("realAudioToggle").checked) return;
-    const t = state.media.synthTracks[state.media.trackIndex];
-    const freq = t.notes[stepIdx % t.notes.length];
-    stepIdx += 1;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(freq, ctx.currentTime);
-    const vol = Math.max(0.001, (state.media.volume / 100) * 0.14);
-    gain.gain.setValueAtTime(vol, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.28);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.3);
-  }, track.tempoMs);
-}
-
-// --- Waveform Canvas ---
-const canvas = document.getElementById("waveCanvas");
-const ctx2d = canvas.getContext("2d");
-let wavePhase = 0;
-let waveEnergy = 0.16;
-
-function drawWave() {
-  const w = canvas.width;
-  const h = canvas.height;
-  ctx2d.clearRect(0, 0, w, h);
-  const inSiri = Date.now() < state.siriWindowUntil;
-  const active = state.media.playing || inSiri || state.continuousVox;
-  waveEnergy += ((active ? 0.76 : 0.16) - waveEnergy) * 0.08;
-  wavePhase += 0.09;
-
-  ctx2d.strokeStyle = getComputedStyle(document.body).getPropertyValue("--cyan").trim() || "#00f0ff";
-  ctx2d.lineWidth = 2.4;
-  ctx2d.beginPath();
-  for (let x = 0; x <= w; x += 4) {
-    const norm = x / w;
-    const env = Math.sin(norm * Math.PI);
-    const y = h / 2 + Math.sin(norm * 16 + wavePhase) * (h * 0.36) * waveEnergy * env;
-    if (x === 0) ctx2d.moveTo(x, y);
-    else ctx2d.lineTo(x, y);
-  }
-  ctx2d.stroke();
-  requestAnimationFrame(drawWave);
-}
-requestAnimationFrame(drawWave);
-
-// --- UI Rendering ---
-const edgeGlow = document.getElementById("edgeGlow");
-const heroAura = document.getElementById("heroAura");
-const edithReply = document.getElementById("edithReply");
-const activityLog = document.getElementById("activityLog");
-const phoneLockOverlay = document.getElementById("phoneLockOverlay");
-const phoneBody = document.getElementById("phoneBody");
-
-function renderTabsList() {
-  const list = document.getElementById("chromeTabsList");
-  const countEl = document.getElementById("tabCountNum");
-  const arCount = document.getElementById("arTabCount");
-  countEl.textContent = String(state.chromeTabs.length);
-  arCount.textContent = `${state.chromeTabs.length} TABS`;
-  document.getElementById("extSetupBanner").classList.toggle("hidden", state.chromeExtReady);
-
-  if (!state.chromeExtReady) {
-    list.innerHTML = `<div class="muted-sm">Waiting for Chrome Extension... Load <code>edith/chrome-extension</code> once to view and control all open Chrome tabs here.</div>`;
-    return;
-  }
-  if (!state.chromeTabs.length) {
-    list.innerHTML = `<div class="muted-sm">No Chrome tabs returned yet. Click Refresh Tabs.</div>`;
-    return;
-  }
-
-  list.innerHTML = "";
-  state.chromeTabs.forEach((tab) => {
-    const row = document.createElement("div");
-    row.className = "tab-row" + (tab.audible || tab.playing ? " audible" : "");
-    const domain = (() => {
-      try { return new URL(tab.url).hostname.replace("www.", ""); } catch { return ""; }
-    })();
-    row.innerHTML = `
-      <div class="tab-top">
-        <div class="tab-title" title="${tab.title}">${tab.title} <span style="color:#8aa3c4;font-weight:400">(${domain})</span></div>
-        <div class="tab-badges">
-          ${tab.playing ? `<span class="tbadge play">PLAYING</span>` : (tab.hasMedia ? `<span class="tbadge">MEDIA</span>` : "")}
-          ${tab.muted ? `<span class="tbadge muted">MUTED</span>` : ""}
-        </div>
-      </div>
-      <div class="tab-actions">
-        <button class="tbtn" data-tab-action="focus">Focus</button>
-        ${tab.hasMedia || tab.audible ? `<button class="tbtn" data-tab-action="toggleMedia">${tab.playing ? "Pause" : "Play"}</button>` : ""}
-        <button class="tbtn" data-tab-action="mute">${tab.muted ? "Unmute" : "Mute"}</button>
-        <button class="tbtn danger" data-tab-action="close">Close</button>
-      </div>
-    `;
-    row.querySelector("[data-tab-action='focus']").addEventListener("click", async () => {
-      await sendToChromeExtension("focusTab", "", tab.id);
-      addLog("TABS", `Focused: ${tab.title}`);
-      await probeSystemMedia();
-    });
-    const mediaBtn = row.querySelector("[data-tab-action='toggleMedia']");
-    if (mediaBtn) {
-      mediaBtn.addEventListener("click", async () => {
-        state.activeMediaTabId = tab.id;
-        await dispatchMediaAction(tab.playing ? "pause" : "play", "", tab.id);
-        renderAll();
-      });
+    if (!AC) return;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "sine";
+    if (kind === "lock") {
+      osc.frequency.setValueAtTime(620, now);
+      osc.frequency.exponentialRampToValueAtTime(240, now + 0.14);
+    } else if (kind === "wake") {
+      osc.frequency.setValueAtTime(660, now);
+      osc.frequency.exponentialRampToValueAtTime(1320, now + 0.12);
+    } else {
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.exponentialRampToValueAtTime(1180, now + 0.08);
     }
-    row.querySelector("[data-tab-action='mute']").addEventListener("click", async () => {
-      await sendToChromeExtension(tab.muted ? "unmuteTab" : "muteTab", "", tab.id);
-      await probeSystemMedia();
-    });
-    row.querySelector("[data-tab-action='close']").addEventListener("click", async () => {
-      await sendToChromeExtension("closeTab", "", tab.id);
-      await probeSystemMedia();
+    gain.gain.setValueAtTime(0.05, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.17);
+  } catch {}
+}
+
+function speak(text, chimeKind = "ok", onComplete = null) {
+  document.getElementById("edithReply").textContent = text;
+  addLog("EDITH", text);
+
+  const ttsEnabled = state.capabilities.spokenNarration && document.getElementById("ttsToggle").checked;
+  if (!ttsEnabled || !("speechSynthesis" in window)) {
+    playChime(chimeKind);
+    if (onComplete) onComplete();
+    return;
+  }
+
+  playChime(chimeKind);
+  clearTimeout(state.speakSafetyTimer);
+  state.isSpeaking = true;
+  pauseMicForSpeech();
+  renderUI();
+
+  const finishSpeaking = () => {
+    clearTimeout(state.speakSafetyTimer);
+    if (!state.isSpeaking) return;
+    state.isSpeaking = false;
+    renderUI();
+    if (onComplete) onComplete();
+    resumeMicAfterSpeech();
+  };
+
+  // Watchdog ensures Chrome TTS can never leave E.D.I.T.H. permanently deaf
+  state.speakSafetyTimer = setTimeout(finishSpeaking, 6500);
+
+  try {
+    window.speechSynthesis.cancel();
+    setTimeout(() => {
+      try {
+        window.speechSynthesis.resume();
+        const u = new SpeechSynthesisUtterance(text);
+        const v = chosenVoice();
+        if (v) u.voice = v;
+        u.pitch = 1.04;
+        u.rate = 1.03;
+        u.onend = finishSpeaking;
+        u.onerror = finishSpeaking;
+        window.speechSynthesis.speak(u);
+      } catch {
+        finishSpeaking();
+      }
+    }, 45);
+  } catch {
+    finishSpeaking();
+  }
+}
+
+// --- Siri-Style SpeechRecognition ---
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null;
+
+function pauseMicForSpeech() {
+  if (recognition && state.isListening) {
+    try { recognition.abort(); } catch {}
+  }
+}
+
+function resumeMicAfterSpeech() {
+  if (state.alwaysListening && !state.isSpeaking && !state.locked) {
+    setTimeout(startRecognition, 220);
+  }
+}
+
+function startRecognition() {
+  if (!SpeechRec) {
+    speak("Voice recognition requires Chrome, Edge, or Safari. You can type commands below.");
+    return;
+  }
+  if (state.isSpeaking || state.locked || state.isListening) return;
+
+  if (!recognition) {
+    recognition = new SpeechRec();
+    recognition.lang = "en-US";
+    recognition.interimResults = true;
+    recognition.continuous = false;
+
+    recognition.onstart = () => {
+      state.isListening = true;
+      renderUI();
+    };
+
+    recognition.onresult = (event) => {
+      if (state.isSpeaking) return;
+      let interim = "";
+      let finalText = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const txt = event.results[i][0].transcript;
+        if (event.results[i].isFinal) finalText += txt;
+        else interim += txt;
+      }
+      if (interim) {
+        document.getElementById("liveTranscript").textContent = `"${interim.trim()}..."`;
+      }
+      if (finalText.trim()) {
+        document.getElementById("liveTranscript").textContent = `"${finalText.trim()}"`;
+        handleCommand(finalText.trim());
+      }
+    };
+
+    recognition.onerror = (event) => {
+      state.isListening = false;
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        state.alwaysListening = false;
+        document.getElementById("liveTranscript").textContent = "Microphone permission blocked in Chrome.";
+        addLog("ERROR", "Allow microphone access in Chrome's address bar lock icon.");
+      }
+      renderUI();
+    };
+
+    recognition.onend = () => {
+      state.isListening = false;
+      renderUI();
+      if (state.alwaysListening && !state.isSpeaking && !state.locked) {
+        setTimeout(startRecognition, 260);
+      }
+    };
+  }
+
+  try {
+    recognition.start();
+  } catch {}
+}
+
+// --- Command Execution ---
+function openSiriWindow() {
+  state.siriWindowUntil = Date.now() + 15000;
+  clearTimeout(state.siriTimer);
+  state.siriTimer = setTimeout(() => {
+    state.siriWindowUntil = 0;
+    renderUI();
+  }, 15200);
+  renderUI();
+}
+
+async function handleCommand(raw) {
+  const text = (raw || "").trim();
+  if (!text) return;
+  addLog("HEARD", text);
+  const lower = text.toLowerCase();
+
+  if (state.capabilities.ownerLock && state.locked) {
+    speak(`E.D.I.T.H. is locked, ${state.ownerName}. Enter your personal passcode.`, "lock");
+    return;
+  }
+
+  // Match optional greeting + EDITH wake aliases
+  const wakeRe = /^(?:(?:hey|hi|ok|okay|yo)\s+)?(?:edith|edit|editha|eddie|adith|e\s*d\s*i\s*t\s*h)\b[,\s]*/i;
+  const hasWake = wakeRe.test(lower);
+  const inWindow = Date.now() < state.siriWindowUntil;
+
+  if (state.capabilities.wakePhraseGate && !hasWake && !inWindow) {
+    addLog("GATE", "Ignored (say \"Hey EDITH\" first).");
+    return;
+  }
+
+  const cmd = hasWake ? lower.replace(wakeRe, "").trim() : lower;
+
+  // "Hey EDITH" alone -> respond with Kaushal's name & wait
+  if (!cmd) {
+    openSiriWindow();
+    speak(`Yes, ${state.ownerName}? I'm listening.`, "wake");
+    return;
+  }
+
+  openSiriWindow();
+
+  if (cmd.includes("lock") && (cmd.includes("edith") || cmd.includes("yourself") || cmd.includes("omega"))) {
+    await lockNow();
+    return;
+  }
+
+  if (cmd.includes("diagnostics") || cmd.includes("status report")) {
+    await refreshChromeState();
+    const bridgeTxt = state.extConnected ? `${state.tabs.length} Chrome tabs connected` : "Chrome extension not connected";
+    speak(`All systems nominal, ${state.ownerName}. ${bridgeTxt}.`);
+    return;
+  }
+
+  // Tab Commands
+  if (cmd.includes("list tabs") || cmd.includes("what tabs") || cmd.includes("open tabs")) {
+    if (!state.capabilities.tabControl) { speak("Tab control is disabled in Permissions.", "lock"); return; }
+    await refreshChromeState();
+    if (!state.extConnected) {
+      speak(`Load the Chrome extension first so I can access your tabs, ${state.ownerName}.`);
+      return;
+    }
+    const playing = state.tabs.filter((t) => t.playing).length;
+    speak(`You have ${state.tabs.length} Chrome tabs open, ${state.ownerName}, with ${playing} playing media.`);
+    return;
+  }
+
+  const switchMatch = cmd.match(/^(?:switch to|go to|focus|show)\s+(.+?)(?:\s+tab)?$/);
+  if (switchMatch) {
+    if (!state.capabilities.tabControl) { speak("Tab control is disabled in Permissions.", "lock"); return; }
+    const q = switchMatch[1].trim();
+    const res = await callExtension("focusTab", q);
+    if (res && res.ok) {
+      await refreshChromeState();
+      speak(`Switched to ${res.title}, ${state.ownerName}.`);
+    } else {
+      speak(res.message || `No open tab matched ${q}.`);
+    }
+    return;
+  }
+
+  const openMatch = cmd.match(/^open\s+(.+)$/);
+  if (openMatch && !cmd.includes("tabs")) {
+    if (!state.capabilities.tabControl) { speak("Tab control is disabled in Permissions.", "lock"); return; }
+    const site = openMatch[1].replace(/\s+tab$/, "").trim();
+    const res = await callExtension("openUrl", site);
+    if (res && res.ok) {
+      setTimeout(refreshChromeState, 900);
+      speak(`Opening ${site} in Chrome, ${state.ownerName}.`);
+    } else {
+      speak("Load the Chrome extension to open tabs by voice.");
+    }
+    return;
+  }
+
+  if (cmd.startsWith("close ") && cmd.includes("tab")) {
+    if (!state.capabilities.tabControl) { speak("Tab control is disabled in Permissions.", "lock"); return; }
+    const q = cmd.replace(/^close\s+/, "").replace(/\s*tab$/, "").trim();
+    const res = await callExtension("closeTab", q === "this" || q === "current" ? "" : q);
+    if (res && res.ok) {
+      await refreshChromeState();
+      speak(`Closed ${res.title}, ${state.ownerName}.`);
+    } else {
+      speak(res.message || "Could not find that tab.");
+    }
+    return;
+  }
+
+  if (cmd.startsWith("unmute")) {
+    if (!state.capabilities.tabControl) { speak("Tab control is disabled in Permissions.", "lock"); return; }
+    const q = cmd.replace(/^unmute\s*/, "").replace(/\s*tab$/, "").trim();
+    const res = await callExtension("unmuteTab", q);
+    if (res && res.ok) {
+      await refreshChromeState();
+      speak(`Unmuted ${res.title}.`);
+      return;
+    }
+  }
+
+  if (cmd.startsWith("mute")) {
+    if (!state.capabilities.tabControl) { speak("Tab control is disabled in Permissions.", "lock"); return; }
+    const q = cmd.replace(/^mute\s*/, "").replace(/\s*tab$/, "").trim();
+    const res = await callExtension("muteTab", q);
+    if (res && res.ok) {
+      await refreshChromeState();
+      speak(`Muted ${res.title}.`);
+      return;
+    }
+  }
+
+  // Media Commands
+  if (!state.capabilities.musicControl) {
+    speak("Media control is disabled in Permissions.", "lock");
+    return;
+  }
+
+  if (!state.extConnected) {
+    await refreshChromeState();
+    if (!state.extConnected) {
+      speak(`Chrome extension is not connected yet, ${state.ownerName}. Load edith/chrome-extension in chrome://extensions first.`);
+      return;
+    }
+  }
+
+  if (cmd.includes("pause") || cmd.includes("stop") || cmd.includes("kill")) {
+    const res = await callExtension("pause", "", state.activeMediaTabId);
+    await refreshChromeState();
+    speak(res.ok ? `Paused ${res.title}, ${state.ownerName}.` : (res.message || "No active media tab found."));
+    return;
+  }
+
+  if (cmd.includes("skip 10") || cmd.includes("forward 10")) {
+    const res = await callExtension("seekForward", "10", state.activeMediaTabId);
+    await refreshChromeState();
+    speak(res.ok ? `Skipped forward 10 seconds.` : (res.message || "No active media tab found."));
+    return;
+  }
+
+  if (cmd.includes("next") || cmd.includes("skip")) {
+    const res = await callExtension("next", "", state.activeMediaTabId);
+    setTimeout(refreshChromeState, 500);
+    speak(res.ok ? `Skipped to the next track, ${state.ownerName}.` : (res.message || "No active media tab found."));
+    return;
+  }
+
+  if (cmd.includes("previous") || cmd.includes("back")) {
+    const res = await callExtension("previous", "", state.activeMediaTabId);
+    setTimeout(refreshChromeState, 500);
+    speak(res.ok ? `Playing previous track, ${state.ownerName}.` : (res.message || "No active media tab found."));
+    return;
+  }
+
+  if (cmd.includes("what is playing") || cmd.includes("what's playing")) {
+    const res = await callExtension("nowPlaying", "", state.activeMediaTabId);
+    await refreshChromeState();
+    speak(res.ok ? `Currently ${res.playing ? "playing" : "paused"}: ${res.title}.` : (res.message || "No media tab open."));
+    return;
+  }
+
+  const volMatch = cmd.match(/\b(\d{1,3})\b/);
+  if (cmd.includes("volume") && volMatch) {
+    const pct = Math.min(100, Math.max(0, Number(volMatch[1])));
+    const res = await callExtension("volumeSet", String(pct), state.activeMediaTabId);
+    await refreshChromeState();
+    speak(res.ok ? `Volume set to ${pct} percent, ${state.ownerName}.` : (res.message || "No active media tab found."));
+    return;
+  }
+
+  if (cmd.includes("play") || cmd.includes("resume")) {
+    const res = await callExtension("play", "", state.activeMediaTabId);
+    await refreshChromeState();
+    speak(res.ok ? `Playing ${res.title}, ${state.ownerName}.` : (res.message || "Open a YouTube or Spotify tab in Chrome first."));
+    return;
+  }
+
+  speak(`Listening, ${state.ownerName}. Try play, pause, next, list tabs, or switch to youtube.`);
+}
+
+// --- Personal Lock ---
+async function lockNow() {
+  if (!hasPasscodeConfigured()) {
+    state.capabilities.ownerLock = true;
+    saveCapabilities();
+  }
+  state.alwaysListening = false;
+  state.siriWindowUntil = 0;
+  pauseMicForSpeech();
+  state.locked = true;
+  renderUI();
+}
+
+async function handleUnlockAttempt() {
+  const p1 = document.getElementById("passcodeInput").value.trim();
+  const p2 = document.getElementById("passcodeConfirmInput").value.trim();
+  const errEl = document.getElementById("lockError");
+
+  if (!hasPasscodeConfigured()) {
+    if (p1.length < 4) { errEl.textContent = "Use at least 4 characters."; return; }
+    if (p1 !== p2) { errEl.textContent = "Passcodes do not match."; return; }
+    const salt = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const hash = await sha256Hex(`${salt}:${p1}`);
+    localStorage.setItem(STORAGE_LOCK_SALT, salt);
+    localStorage.setItem(STORAGE_LOCK_HASH, hash);
+    state.locked = false;
+    errEl.textContent = "";
+    document.getElementById("passcodeInput").value = "";
+    document.getElementById("passcodeConfirmInput").value = "";
+    renderUI();
+    speak(`Personal passcode saved. E.D.I.T.H. activated for ${state.ownerName}.`, "wake");
+    return;
+  }
+
+  const salt = localStorage.getItem(STORAGE_LOCK_SALT) || "";
+  const expected = localStorage.getItem(STORAGE_LOCK_HASH) || "";
+  const actual = await sha256Hex(`${salt}:${p1}`);
+  if (actual === expected) {
+    state.locked = false;
+    errEl.textContent = "";
+    document.getElementById("passcodeInput").value = "";
+    renderUI();
+    speak(`Welcome back, ${state.ownerName}.`, "wake");
+  } else {
+    errEl.textContent = "Incorrect passcode.";
+    playChime("lock");
+  }
+}
+
+// --- UI Rendering & Canvas ---
+function addLog(kind, text) {
+  const ul = document.getElementById("activityLog");
+  const li = document.createElement("li");
+  li.innerHTML = `<span class="kind">[${kind}]</span>${text}`;
+  ul.prepend(li);
+  while (ul.children.length > 20) ul.removeChild(ul.lastChild);
+}
+
+function renderToggles() {
+  const list = document.getElementById("togglesList");
+  list.innerHTML = "";
+  CAP_META.forEach(({ key, label }) => {
+    const row = document.createElement("label");
+    row.className = "toggle-row";
+    row.innerHTML = `<span>${label}</span><input type="checkbox" ${state.capabilities[key] ? "checked" : ""} />`;
+    row.querySelector("input").addEventListener("change", (e) => {
+      state.capabilities[key] = e.target.checked;
+      saveCapabilities();
+      if (key === "ownerLock" && e.target.checked && !hasPasscodeConfigured()) {
+        state.locked = true;
+      }
+      addLog("PERM", `${label} -> ${e.target.checked ? "ON" : "OFF"}`);
+      renderUI();
     });
     list.appendChild(row);
   });
 }
 
-function renderAll() {
-  const locked = state.capabilities.ownerLock && state.locked;
-  const inSiriWindow = Date.now() < state.siriWindowUntil;
-  const fallback = state.media.synthTracks[state.media.trackIndex];
-  const displayTitle = state.media.title || fallback.title;
-  const displayArtist = state.media.artist || fallback.artist;
+function renderTabs() {
+  document.getElementById("tabCount").textContent = String(state.tabs.length);
+  document.getElementById("extSetupCard").classList.toggle("hidden", state.extConnected);
+  const container = document.getElementById("tabsList");
 
-  phoneLockOverlay.classList.toggle("hidden", !locked);
-  phoneBody.classList.toggle("hidden", locked);
+  if (!state.extConnected) {
+    container.innerHTML = `<div class="muted">Chrome extension not detected yet. Follow the 3 steps above and click Reconnect.</div>`;
+    return;
+  }
+  if (!state.tabs.length) {
+    container.innerHTML = `<div class="muted">No other Chrome tabs open. Open YouTube or any website in a new tab.</div>`;
+    return;
+  }
 
-  document.getElementById("mwState").textContent = state.media.playing ? "PLAYING" : "PAUSED";
-  document.getElementById("mwState").className = "mw-state" + (state.media.playing ? "" : " paused");
-  document.getElementById("mwTitle").textContent = displayTitle;
-  document.getElementById("mwArtist").textContent = displayArtist;
-  document.getElementById("mwVolLabel").textContent = `${state.media.volume}%`;
-  document.getElementById("volSlider").value = state.media.volume;
-  document.getElementById("mwPlayPauseBtn").textContent = state.media.playing ? "⏸" : "▶";
-
-  document.getElementById("arMusicState").textContent = state.media.playing ? `PLAYING · ${state.media.volume}%` : "PAUSED";
-  document.getElementById("arStatusLine").textContent = inSiriWindow
-    ? `LISTENING FOR ${state.ownerName.toUpperCase()} · SPEAK YOUR COMMAND`
-    : (state.media.playing ? `${displayTitle} · SAY "HEY EDITH"` : `SAY "HEY EDITH" TO ACTIVATE`);
-
-  document.getElementById("teleMediaTarget").textContent = state.chromeExtReady
-    ? `CHROME (${state.chromeTabs.length} TABS)`
-    : (state.macBridgeReady ? "MAC SYSTEM BRIDGE" : "SYNTH FALLBACK");
-  document.getElementById("teleSiriState").textContent = inSiriWindow ? "ACTIVE (LISTENING)" : "WAKE WORD READY";
-  document.getElementById("mediaSourceTag").textContent = state.chromeExtReady ? "CHROME MEDIA TAB" : "WEB AUDIO";
-
-  heroAura.classList.toggle("active", !locked && (state.media.playing || inSiriWindow));
-  edgeGlow.classList.toggle("active", !locked && (state.media.playing || inSiriWindow));
-  renderTabsList();
-  syncAudioEngine();
-}
-
-function renderToggles() {
-  const container = document.getElementById("simToggles");
   container.innerHTML = "";
-  Object.entries(capMeta).forEach(([key, label]) => {
-    const row = document.createElement("label");
-    row.className = "toggle-item";
-    row.innerHTML = `<span>${label}</span><input type="checkbox" ${state.capabilities[key] ? "checked" : ""} />`;
-    row.querySelector("input").addEventListener("change", (e) => {
-      state.capabilities[key] = e.target.checked;
-      playGlassesChime("ok");
-      addLog("MATRIX", `${label} -> ${e.target.checked ? "ARMED" : "OFFLINE"}`);
-      renderAll();
+  state.tabs.forEach((tab) => {
+    const row = document.createElement("div");
+    row.className = "tab-row" + (tab.playing || tab.audible ? " audible" : "");
+    let host = "";
+    try { host = new URL(tab.url).hostname.replace("www.", ""); } catch {}
+
+    row.innerHTML = `
+      <div class="tab-head">
+        <div class="tab-title" title="${tab.title}">${tab.title} <span style="color:#8ea5c4;font-weight:400">(${host})</span></div>
+        <div class="tbadges">
+          ${tab.playing ? `<span class="tbadge play">PLAYING</span>` : (tab.hasMedia ? `<span class="tbadge">MEDIA</span>` : "")}
+          ${tab.muted ? `<span class="tbadge muted">MUTED</span>` : ""}
+        </div>
+      </div>
+      <div class="tab-btns">
+        <button class="tbtn" data-act="focus">Focus</button>
+        ${tab.hasMedia || tab.audible ? `<button class="tbtn" data-act="media">${tab.playing ? "Pause" : "Play"}</button>` : ""}
+        <button class="tbtn" data-act="mute">${tab.muted ? "Unmute" : "Mute"}</button>
+        <button class="tbtn danger" data-act="close">Close</button>
+      </div>
+    `;
+
+    row.querySelector("[data-act='focus']").addEventListener("click", async () => {
+      await callExtension("focusTab", "", tab.id);
+      await refreshChromeState();
+    });
+    const mBtn = row.querySelector("[data-act='media']");
+    if (mBtn) {
+      mBtn.addEventListener("click", async () => {
+        state.activeMediaTabId = tab.id;
+        await callExtension(tab.playing ? "pause" : "play", "", tab.id);
+        await refreshChromeState();
+      });
+    }
+    row.querySelector("[data-act='mute']").addEventListener("click", async () => {
+      await callExtension(tab.muted ? "unmuteTab" : "muteTab", "", tab.id);
+      await refreshChromeState();
+    });
+    row.querySelector("[data-act='close']").addEventListener("click", async () => {
+      await callExtension("closeTab", "", tab.id);
+      await refreshChromeState();
     });
     container.appendChild(row);
   });
 }
 
-function addLog(kind, text) {
-  const li = document.createElement("li");
-  li.innerHTML = `<span class="kind">[${kind}]</span>${text}`;
-  activityLog.prepend(li);
-  while (activityLog.children.length > 18) activityLog.removeChild(activityLog.lastChild);
+function renderUI() {
+  const lockScreen = document.getElementById("ownerLockScreen");
+  const appShell = document.getElementById("appShell");
+  lockScreen.classList.toggle("hidden", !state.locked);
+  appShell.classList.toggle("hidden", state.locked);
+
+  if (state.locked) {
+    const configured = hasPasscodeConfigured();
+    document.getElementById("lockTitle").textContent = configured ? "Verify Personal Passcode" : "Set Personal Passcode";
+    document.getElementById("lockSub").textContent = configured
+      ? "Enter your personal passcode to unlock E.D.I.T.H."
+      : "Create your private passcode so E.D.I.T.H. activates only for you.";
+    document.getElementById("passcodeConfirmInput").classList.toggle("hidden", configured);
+  }
+
+  const inSiri = Date.now() < state.siriWindowUntil;
+  const lens = document.getElementById("lensCore");
+  lens.classList.toggle("listening", state.isListening || inSiri);
+  lens.classList.toggle("speaking", state.isSpeaking);
+  document.getElementById("lensState").textContent = state.isSpeaking
+    ? "SPEAKING"
+    : (inSiri ? "LISTENING" : (state.isListening ? "HEY EDITH?" : "STANDBY"));
+
+  document.getElementById("edgeGlow").classList.toggle("active", inSiri || state.isSpeaking);
+
+  const extBadge = document.getElementById("extBadge");
+  extBadge.textContent = state.extConnected ? `CHROME BRIDGE: ${state.tabs.length} TABS` : "CHROME BRIDGE: NOT DETECTED";
+  extBadge.className = "status-pill " + (state.extConnected ? "ok" : "warn");
+
+  const siriBadge = document.getElementById("siriBadge");
+  siriBadge.textContent = inSiri ? "LISTENING FOR KAUSHAL" : (state.alwaysListening ? "WAITING FOR \"HEY EDITH\"" : "MIC OFF");
+  siriBadge.className = "status-pill " + (inSiri ? "ok" : "");
+
+  const micBtn = document.getElementById("micBtn");
+  micBtn.classList.toggle("active", state.alwaysListening);
+  micBtn.textContent = state.alwaysListening
+    ? (inSiri ? "🎙 Listening for Command..." : "🎙 Listening for \"Hey EDITH\" (Stop)")
+    : "🎙 Activate E.D.I.T.H. (\"Hey EDITH\")";
+
+  const ms = document.getElementById("mediaStatePill");
+  ms.textContent = state.activeMediaPlaying ? "PLAYING" : "PAUSED";
+  ms.className = "mc-state " + (state.activeMediaPlaying ? "playing" : "");
+  document.getElementById("mediaTitle").textContent = state.activeMediaTitle || "No Chrome media active";
+  document.getElementById("volLabel").textContent = `${state.activeMediaVolume}%`;
+  document.getElementById("volSlider").value = state.activeMediaVolume;
+
+  renderTabs();
 }
 
-function speak(text, chimeKind = "ok", onDone = null) {
-  edithReply.textContent = text;
-  document.getElementById("arReplyBox").textContent = `"${text}"`;
-  if (!state.capabilities.spokenNarration) {
-    addLog("MUTED", `(Spoken narration OFF) ${text}`);
-    if (onDone) onDone();
-    return;
+const canvas = document.getElementById("waveCanvas");
+const ctx2d = canvas.getContext("2d");
+let phase = 0;
+let energy = 0.14;
+function animateWave() {
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx2d.clearRect(0, 0, w, h);
+  const active = state.isListening || state.isSpeaking || Date.now() < state.siriWindowUntil || state.activeMediaPlaying;
+  energy += ((active ? 0.78 : 0.14) - energy) * 0.08;
+  phase += 0.09;
+  ctx2d.strokeStyle = "#38bdf8";
+  ctx2d.lineWidth = 2;
+  ctx2d.beginPath();
+  for (let x = 0; x <= w; x += 4) {
+    const n = x / w;
+    const y = h / 2 + Math.sin(n * 15 + phase) * (h * 0.38) * energy * Math.sin(n * Math.PI);
+    if (x === 0) ctx2d.moveTo(x, y);
+    else ctx2d.lineTo(x, y);
   }
-  playGlassesChime(chimeKind);
-  addLog("E.D.I.T.H.", text);
-  if (document.getElementById("browserVoiceToggle").checked && "speechSynthesis" in window) {
-    state.isSpeaking = true;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    const chosen = pickEdithVoice();
-    if (chosen) u.voice = chosen;
-    u.pitch = 1.04;
-    u.rate = 1.03;
-    u.onend = () => { state.isSpeaking = false; if (onDone) onDone(); };
-    u.onerror = () => { state.isSpeaking = false; if (onDone) onDone(); };
-    window.speechSynthesis.speak(u);
-  } else if (onDone) {
-    onDone();
-  }
+  ctx2d.stroke();
+  requestAnimationFrame(animateWave);
 }
+requestAnimationFrame(animateWave);
 
-function formatMusicReply(action) {
-  const title = state.media.title || state.media.synthTracks[state.media.trackIndex].title;
-  const stark = state.voiceStyle === "stark";
-  if (!stark) {
-    switch (action) {
-      case "pause": return `Paused ${title}.`;
-      case "play": return `Playing ${title}.`;
-      case "next": return `Skipped to ${title}.`;
-      case "prev": return `Playing previous track ${title}.`;
-      case "now": return `Currently playing ${title} at ${state.media.volume} percent.`;
-      case "vol": return `Volume set to ${state.media.volume} percent.`;
-    }
+// --- Event Wiring ---
+document.getElementById("micBtn").addEventListener("click", () => {
+  state.alwaysListening = !state.alwaysListening;
+  if (state.alwaysListening) {
+    playChime("wake");
+    startRecognition();
+  } else if (recognition) {
+    try { recognition.abort(); } catch {}
   }
-  switch (action) {
-    case "pause": return `Audio suspended on ${title}, ${state.ownerName}. Standing by.`;
-    case "play": return `Acoustics online. Resuming ${title}, ${state.ownerName}.`;
-    case "next": return `Advancing track to ${title}.`;
-    case "prev": return `Rewinding to ${title}.`;
-    case "now": return `Active track: ${title}, gain at ${state.media.volume} percent.`;
-    case "vol": return `Output gain calibrated to ${state.media.volume} percent.`;
-  }
-  return "";
-}
-
-async function handleCommand(raw) {
-  const text = raw.trim();
-  if (!text) return;
-  addLog("VOX", text);
-  const lower = text.toLowerCase();
-
-  if (state.capabilities.ownerLock && state.locked) {
-    speak(`E.D.I.T.H. biometric lock engaged, ${state.ownerName}. Verify PIN 1947 first.`, "lock");
-    renderAll();
-    return;
-  }
-
-  const wakeRegex = /^(hey|hi|ok|okay|yo)?\s*(edith|edit|editha|eddie|adith)\b[,\s]*/i;
-  const wakeMatch = lower.match(wakeRegex);
-  const inSiriWindow = Date.now() < state.siriWindowUntil;
-
-  if (state.capabilities.wakePhraseGate && !wakeMatch && !inSiriWindow) {
-    addLog("GATE", `Ignored (say "Hey EDITH" first).`);
-    return;
-  }
-
-  const stripped = wakeMatch ? lower.replace(wakeRegex, "").trim() : lower;
-
-  // Siri wake-and-wait: "Hey EDITH" -> responds with Kaushal's name & opens 15s listening window
-  if (!stripped) {
-    state.siriWindowUntil = Date.now() + 15000;
-    renderAll();
-    setTimeout(() => renderAll(), 15200);
-    speak(`Yes, ${state.ownerName}? I'm listening.`, "boot", () => {
-      if (state.continuousVox && typeof window.__startEdithMic === "function") {
-        window.__startEdithMic();
-      }
-    });
-    return;
-  }
-
-  state.siriWindowUntil = Date.now() + 15000;
-
-  if (stripped.includes("omega lock") || stripped.includes("lock yourself") || stripped.includes("lock edith")) {
-    state.locked = true;
-    state.siriWindowUntil = 0;
-    renderAll();
-    speak(`E.D.I.T.H. biometric lock engaged. Standing by for ${state.ownerName}.`, "lock");
-    return;
-  }
-
-  if (stripped.includes("status report") || stripped.includes("diagnostics")) {
-    const tabsInfo = state.chromeExtReady ? `${state.chromeTabs.length} Chrome tabs connected` : "Chrome extension disconnected";
-    speak(`All systems nominal for ${state.ownerName}. ${tabsInfo}, Acoustics ${state.capabilities.musicControl ? "armed" : "offline"}.`);
-    return;
-  }
-
-  // --- Chrome All-Tabs Voice Commands ---
-  if (stripped.includes("list tabs") || stripped.includes("what tabs") || stripped.includes("open tabs")) {
-    if (!state.capabilities.tabControl) {
-      speak("Chrome All-Tabs control is turned off in your permission toggles.", "lock");
-      return;
-    }
-    await probeSystemMedia();
-    if (!state.chromeExtReady) {
-      speak(`Load the Chrome extension first so I can inspect your open tabs, ${state.ownerName}.`);
-      return;
-    }
-    const audible = state.chromeTabs.filter((t) => t.playing).length;
-    speak(`You have ${state.chromeTabs.length} Chrome tabs open, ${state.ownerName}, with ${audible} playing media.`);
-    return;
-  }
-
-  const switchMatch = stripped.match(/^(?:switch to|go to|focus|show)\s+(.+?)(?:\s+tab)?$/);
-  if (switchMatch) {
-    if (!state.capabilities.tabControl) { speak("Tab control is turned off in your toggles.", "lock"); return; }
-    const query = switchMatch[1].trim();
-    const res = await sendToChromeExtension("focusTab", query);
-    if (res && res.ok) {
-      await probeSystemMedia();
-      speak(`Switched to ${res.title}, ${state.ownerName}.`);
-    } else {
-      speak(`No open tab matched ${query}, ${state.ownerName}.`);
-    }
-    return;
-  }
-
-  const openMatch = stripped.match(/^open\s+(.+)$/);
-  if (openMatch && !stripped.includes("tabs")) {
-    if (!state.capabilities.tabControl) { speak("Tab control is turned off in your toggles.", "lock"); return; }
-    const target = openMatch[1].replace(/\s+tab$/, "").trim();
-    const res = await sendToChromeExtension("openUrl", target);
-    if (res && res.ok) {
-      setTimeout(() => probeSystemMedia(), 800);
-      speak(`Opening ${target} in Chrome, ${state.ownerName}.`);
-    } else {
-      speak(`Load the Chrome extension to open tabs from voice, ${state.ownerName}.`);
-    }
-    return;
-  }
-
-  if (stripped.startsWith("close ") && stripped.includes("tab")) {
-    if (!state.capabilities.tabControl) { speak("Tab control is turned off in your toggles.", "lock"); return; }
-    const q = stripped.replace(/^close\s+/, "").replace(/\s*tab$/, "").trim();
-    const res = await sendToChromeExtension("closeTab", q === "this" || q === "current" ? "" : q);
-    if (res && res.ok) {
-      await probeSystemMedia();
-      speak(`Closed ${res.title}, ${state.ownerName}.`);
-    } else {
-      speak(res.message || "Could not find that tab to close.");
-    }
-    return;
-  }
-
-  if (stripped.startsWith("unmute")) {
-    if (!state.capabilities.tabControl) { speak("Tab control is turned off in your toggles.", "lock"); return; }
-    const q = stripped.replace(/^unmute\s*/, "").replace(/\s*tab$/, "").trim();
-    const res = await sendToChromeExtension("unmuteTab", q);
-    if (res && res.ok) {
-      await probeSystemMedia();
-      speak(`Unmuted ${res.title}, ${state.ownerName}.`);
-      return;
-    }
-  }
-
-  if (stripped.startsWith("mute")) {
-    if (!state.capabilities.tabControl) { speak("Tab control is turned off in your toggles.", "lock"); return; }
-    const q = stripped.replace(/^mute\s*/, "").replace(/\s*tab$/, "").trim();
-    const res = await sendToChromeExtension("muteTab", q);
-    if (res && res.ok) {
-      await probeSystemMedia();
-      speak(`Muted ${res.title}, ${state.ownerName}.`);
-      return;
-    }
-  }
-
-  // --- Media Playback Commands ---
-  if (!state.capabilities.musicControl) {
-    speak("Acoustics subsystem is offline in your permission toggles.", "lock");
-    return;
-  }
-
-  if (stripped.includes("pause") || stripped.includes("stop") || stripped.includes("kill")) {
-    await dispatchMediaAction("pause");
-    state.media.playing = false;
-    renderAll();
-    speak(formatMusicReply("pause"));
-    return;
-  }
-  if (stripped.includes("skip 10") || stripped.includes("forward 10")) {
-    await dispatchMediaAction("seekForward", "10");
-    renderAll();
-    speak(`Skipped forward 10 seconds, ${state.ownerName}.`);
-    return;
-  }
-  if (stripped.includes("back 10") || stripped.includes("rewind 10")) {
-    await dispatchMediaAction("seekBackward", "10");
-    renderAll();
-    speak(`Rewound 10 seconds, ${state.ownerName}.`);
-    return;
-  }
-  if (stripped.includes("next") || stripped.includes("skip")) {
-    const res = await dispatchMediaAction("next");
-    if (!res.handled) state.media.trackIndex = (state.media.trackIndex + 1) % state.media.synthTracks.length;
-    state.media.playing = true;
-    renderAll();
-    speak(formatMusicReply("next"));
-    return;
-  }
-  if (stripped.includes("previous") || stripped.includes("back")) {
-    const res = await dispatchMediaAction("previous");
-    if (!res.handled) state.media.trackIndex = (state.media.trackIndex - 1 + state.media.synthTracks.length) % state.media.synthTracks.length;
-    state.media.playing = true;
-    renderAll();
-    speak(formatMusicReply("prev"));
-    return;
-  }
-  if (stripped.includes("what is playing") || stripped.includes("what's playing")) {
-    await dispatchMediaAction("nowPlaying");
-    renderAll();
-    speak(formatMusicReply("now"));
-    return;
-  }
-  const volMatch = stripped.match(/\b(\d{1,3})\b/);
-  if (stripped.includes("volume") && volMatch) {
-    const pct = Math.min(100, Math.max(0, Number(volMatch[1])));
-    await dispatchMediaAction("volumeSet", String(pct));
-    state.media.volume = pct;
-    renderAll();
-    speak(formatMusicReply("vol"));
-    return;
-  }
-  if (stripped.includes("play") || stripped.includes("resume")) {
-    const res = await dispatchMediaAction("play");
-    state.media.playing = true;
-    renderAll();
-    if (!res.handled && !state.chromeExtReady) {
-      addLog("TIP", "Using built-in synth fallback. Load chrome-extension to play YouTube/Spotify tabs.");
-    }
-    speak(formatMusicReply("play"));
-    return;
-  }
-
-  speak(`Listening, ${state.ownerName}. Try play music, pause the song, list tabs, switch to youtube, or mute tab.`);
-}
-
-// --- E.D.I.T.H. Glasses AR Overlay ---
-const arOverlay = document.getElementById("arOverlay");
-const arReticle = document.getElementById("arReticle");
-const arVideo = document.getElementById("arVideo");
-
-function openArGlasses() {
-  state.arOpen = true;
-  arOverlay.classList.remove("hidden");
-  state.siriWindowUntil = Date.now() + 15000;
-  renderAll();
-  speak(`Hello, ${state.ownerName}. E.D.I.T.H. glasses online. I'm listening.`, "boot");
-}
-
-function closeArGlasses() {
-  state.arOpen = false;
-  arOverlay.classList.add("hidden");
-  if (state.arCamStream) {
-    state.arCamStream.getTracks().forEach((t) => t.stop());
-    state.arCamStream = null;
-    arVideo.srcObject = null;
-  }
-}
-
-document.getElementById("openGlassesBtn").addEventListener("click", openArGlasses);
-document.getElementById("openGlassesHeroBtn").addEventListener("click", openArGlasses);
-document.getElementById("arCloseBtn").addEventListener("click", closeArGlasses);
-
-document.getElementById("arCamBtn").addEventListener("click", async () => {
-  if (state.arCamStream) {
-    state.arCamStream.getTracks().forEach((t) => t.stop());
-    state.arCamStream = null;
-    arVideo.srcObject = null;
-    return;
-  }
-  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-    try {
-      state.arCamStream = await navigator.mediaDevices.getUserMedia({ video: true });
-      arVideo.srcObject = state.arCamStream;
-    } catch {
-      speak("Camera permission unavailable. Keeping Stark holographic grid active.");
-    }
-  }
+  renderUI();
 });
 
-arOverlay.addEventListener("mousemove", (e) => {
-  arReticle.style.left = `${e.clientX}px`;
-  arReticle.style.top = `${e.clientY}px`;
+document.getElementById("testVoiceBtn").addEventListener("click", () => {
+  speak(`Yes, ${state.ownerName}? E.D.I.T.H. is online and listening.`, "wake");
 });
 
-document.querySelectorAll(".ar-node").forEach((node) => {
-  node.addEventListener("mouseenter", () => {
-    document.getElementById("reticleTag").textContent = node.dataset.label;
-  });
-  node.addEventListener("mouseleave", () => {
-    document.getElementById("reticleTag").textContent = `SCANNING // ${state.ownerName.toUpperCase()}`;
-  });
-  node.addEventListener("click", () => {
-    if (node.dataset.cmdToggle === "music") {
-      handleCommand(state.media.playing ? "EDITH, pause the song" : "EDITH, play music");
-    } else if (node.dataset.cmd) {
-      handleCommand(node.dataset.cmd);
-    }
-  });
-});
-
-document.getElementById("arVoiceTestBtn").addEventListener("click", () => {
-  speak(`Yes, ${state.ownerName}? E.D.I.T.H. glasses voice calibrated.`, "boot");
-});
-
-// --- Stage Controls ---
-document.getElementById("stemPressBtn").addEventListener("click", () => {
-  handleCommand(state.media.playing ? "EDITH, pause the song" : "EDITH, play music");
-});
-document.getElementById("nodBtn").addEventListener("click", () => handleCommand("EDITH, next song"));
-document.getElementById("shakeBtn").addEventListener("click", () => handleCommand("EDITH, list tabs"));
-
-// --- Siri-Style Mic SpeechRecognition ---
-const micBtn = document.getElementById("micBtn");
-const arMicBtn = document.getElementById("arMicBtn");
-const startSiriBtn = document.getElementById("startSiriBtn");
-const continuousMicBtn = document.getElementById("continuousMicBtn");
-const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-
-if (SpeechRec) {
-  const rec = new SpeechRec();
-  rec.lang = "en-US";
-  rec.interimResults = false;
-
-  const startListening = () => {
-    if (!state.capabilities.voiceListener) {
-      speak("VOX listener is offline in your permission toggles.");
-      return;
-    }
-    if (state.isSpeaking) return;
-    micBtn.classList.add("listening");
-    micBtn.textContent = "🎙 LISTENING...";
-    arMicBtn.classList.add("listening");
-    arMicBtn.textContent = "🎙 LISTENING...";
-    document.getElementById("gestureStatus").textContent = `LISTENING · SAY "HEY EDITH"`;
-    try { rec.start(); } catch {}
-  };
-  window.__startEdithMic = startListening;
-
-  const activateSiriMode = () => {
-    state.continuousVox = true;
-    continuousMicBtn.classList.add("active");
-    continuousMicBtn.textContent = "🔁 Always Listen: ON";
-    startListening();
-  };
-
-  micBtn.addEventListener("click", activateSiriMode);
-  startSiriBtn.addEventListener("click", activateSiriMode);
-  arMicBtn.addEventListener("click", activateSiriMode);
-
-  continuousMicBtn.addEventListener("click", () => {
-    state.continuousVox = !state.continuousVox;
-    continuousMicBtn.classList.toggle("active", state.continuousVox);
-    continuousMicBtn.textContent = `🔁 Always Listen: ${state.continuousVox ? "ON" : "OFF"}`;
-    if (state.continuousVox) startListening();
-    else try { rec.stop(); } catch {}
-  });
-
-  rec.onresult = (e) => {
-    if (state.isSpeaking) return;
-    handleCommand(e.results[0][0].transcript);
-  };
-  rec.onend = () => {
-    micBtn.classList.remove("listening");
-    micBtn.textContent = "🎙 Hey EDITH (Mic)";
-    arMicBtn.classList.remove("listening");
-    arMicBtn.textContent = "🎙 Hey EDITH (Mic)";
-    if (state.continuousVox && !state.isSpeaking) {
-      setTimeout(startListening, 280);
-    }
-  };
-} else {
-  const fallback = () => speak("Live mic requires Chrome, Edge, or Safari. Type or tap any command!");
-  micBtn.addEventListener("click", fallback);
-  startSiriBtn.addEventListener("click", fallback);
-  arMicBtn.addEventListener("click", fallback);
-}
-
-// --- Voice, Theme, Volume & UI Events ---
-document.getElementById("refreshTabsBtn").addEventListener("click", () => probeSystemMedia());
 document.getElementById("voiceSelect").addEventListener("change", (e) => {
   state.selectedVoiceURI = e.target.value;
-  const chosen = pickEdithVoice();
-  document.getElementById("teleVoice").textContent = chosen ? chosen.name.split(" ")[0].toUpperCase() : "AUTO";
-  speak(`Voice calibrated, ${state.ownerName}.`, "boot");
+  speak(`Voice updated, ${state.ownerName}.`, "wake");
 });
-document.getElementById("testVoiceBtn").addEventListener("click", () => {
-  speak(`Yes, ${state.ownerName}? E.D.I.T.H. glasses online and listening.`, "boot");
-});
-document.getElementById("themeSelect").addEventListener("change", (e) => {
-  document.body.dataset.theme = e.target.value;
-  playGlassesChime("ok");
-});
-document.getElementById("volSlider").addEventListener("input", async (e) => {
-  const pct = Number(e.target.value);
-  state.media.volume = pct;
-  await dispatchMediaAction("volumeSet", String(pct));
-  renderAll();
-});
-document.getElementById("voiceStyleSelect").addEventListener("change", (e) => {
-  state.voiceStyle = e.target.value;
-});
-document.getElementById("runCommandBtn").addEventListener("click", () => {
+
+document.getElementById("execBtn").addEventListener("click", () => {
   const inp = document.getElementById("commandInput");
   handleCommand(inp.value);
   inp.value = "";
 });
+
 document.getElementById("commandInput").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") { handleCommand(e.target.value); e.target.value = ""; }
+  if (e.key === "Enter") {
+    handleCommand(e.target.value);
+    e.target.value = "";
+  }
 });
+
 document.querySelectorAll("[data-cmd]").forEach((btn) => {
   btn.addEventListener("click", () => handleCommand(btn.dataset.cmd));
 });
-document.getElementById("mwPlayPauseBtn").addEventListener("click", () => {
-  handleCommand(state.media.playing ? "EDITH, pause the song" : "EDITH, play music");
+
+document.getElementById("playPauseBtn").addEventListener("click", () => {
+  handleCommand(state.activeMediaPlaying ? "EDITH, pause the song" : "EDITH, play music");
 });
 
-document.querySelectorAll(".pnav").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".pnav").forEach((b) => b.classList.remove("active"));
-    document.querySelectorAll(".phone-pane").forEach((p) => p.classList.remove("active"));
-    btn.classList.add("active");
-    document.getElementById(btn.dataset.pane).classList.add("active");
+document.getElementById("volSlider").addEventListener("input", async (e) => {
+  const pct = Number(e.target.value);
+  state.activeMediaVolume = pct;
+  document.getElementById("volLabel").textContent = `${pct}%`;
+  await callExtension("volumeSet", String(pct), state.activeMediaTabId);
+});
+
+document.getElementById("reconnectExtBtn").addEventListener("click", refreshChromeState);
+document.getElementById("refreshTabsBtn").addEventListener("click", refreshChromeState);
+document.getElementById("clearLogBtn").addEventListener("click", () => {
+  document.getElementById("activityLog").innerHTML = "";
+});
+
+document.querySelectorAll(".ptab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll(".ptab").forEach((t) => t.classList.remove("active"));
+    document.querySelectorAll(".pane").forEach((p) => p.classList.remove("active"));
+    tab.classList.add("active");
+    document.getElementById(tab.dataset.pane).classList.add("active");
   });
 });
 
-document.getElementById("phoneLockNowBtn").addEventListener("click", () => {
-  state.locked = true;
-  state.siriWindowUntil = 0;
-  document.getElementById("lockError").textContent = "";
-  playGlassesChime("lock");
-  renderAll();
+document.getElementById("lockNowBtn").addEventListener("click", lockNow);
+document.getElementById("unlockBtn").addEventListener("click", handleUnlockAttempt);
+document.getElementById("passcodeInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") handleUnlockAttempt();
 });
-document.getElementById("unlockPinBtn").addEventListener("click", () => {
-  const pin = document.getElementById("pinInput").value.trim();
-  if (pin === "1947") {
-    state.locked = false;
-    document.getElementById("pinInput").value = "";
-    document.getElementById("lockError").textContent = "";
-    speak(`Biometric clearance verified. Welcome back, ${state.ownerName}.`, "boot");
-    renderAll();
-  } else {
-    playGlassesChime("lock");
-    document.getElementById("lockError").textContent = "Clearance denied. Demo PIN is 1947.";
-  }
-});
-document.getElementById("unlockBioBtn").addEventListener("click", () => {
-  state.locked = false;
-  document.getElementById("lockError").textContent = "";
-  speak(`Biometric scan confirmed. All systems online, ${state.ownerName}.`, "boot");
-  renderAll();
-});
-document.getElementById("clearLogBtn").addEventListener("click", () => { activityLog.innerHTML = ""; });
 
+document.getElementById("savePasscodeBtn").addEventListener("click", async () => {
+  const inp = document.getElementById("newPasscodeInput");
+  const fb = document.getElementById("passcodeFeedback");
+  const val = inp.value.trim();
+  if (val.length < 4) { fb.textContent = "Use at least 4 characters."; return; }
+  const salt = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const hash = await sha256Hex(`${salt}:${val}`);
+  localStorage.setItem(STORAGE_LOCK_SALT, salt);
+  localStorage.setItem(STORAGE_LOCK_HASH, hash);
+  inp.value = "";
+  fb.textContent = "Personal passcode updated.";
+});
+
+// Boot
+if (state.capabilities.ownerLock) {
+  state.locked = true;
+}
 renderToggles();
-renderAll();
-probeSystemMedia();
-addLog("BOOT", `E.D.I.T.H. Web + Chrome All-Tabs OS ready for ${state.ownerName}.`);
+renderUI();
+callExtension("handshake").then(() => refreshChromeState());
+setInterval(() => {
+  if (!state.locked && document.visibilityState === "visible") {
+    refreshChromeState();
+  }
+}, 6000);
+addLog("BOOT", `E.D.I.T.H. initialized for ${state.ownerName}.`);

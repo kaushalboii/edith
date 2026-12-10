@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "E.D.I.T.H. Chrome All-Tabs & Media Controller",
-  "version": "2.0.0",
-  "description": "Lets E.D.I.T.H. control music/video and navigate across ALL open Chrome tabs.",
+  "name": "E.D.I.T.H. Chrome Bridge",
+  "version": "2.1.0",
+  "description": "Personal E.D.I.T.H. bridge for controlling all open Chrome tabs and active media.",
   "permissions": ["tabs", "scripting"],
   "host_permissions": ["<all_urls>"],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "E.D.I.T.H. Chrome Bridge"
+    "default_title": "E.D.I.T.H."
   },
   "background": {
     "service_worker": "background.js"
@@ -20,7 +20,7 @@
         "http://127.0.0.1/*"
       ],
       "js": ["content_bridge.js"],
-      "run_at": "document_start"
+      "run_at": "document_idle"
     }
   ]
 }

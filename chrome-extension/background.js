@@ -1,4 +1,4 @@
-// E.D.I.T.H. Chrome All-Tabs & Universal Media Controller
+// E.D.I.T.H. Chrome All-Tabs & Universal Media Service Worker
 
 const SITE_SHORTCUTS = {
   youtube: "https://www.youtube.com",
@@ -13,6 +13,8 @@ const SITE_SHORTCUTS = {
   edith: "https://kaushalboii.github.io/edith/"
 };
 
+const MEDIA_URL_RE = /youtube\.com|music\.youtube\.com|open\.spotify\.com|soundcloud\.com|vimeo\.com|netflix\.com|twitch\.tv/i;
+
 function cleanTabTitle(raw) {
   return (raw || "Untitled Tab")
     .replace(" - YouTube Music", "")
@@ -25,7 +27,12 @@ function isControllableUrl(url) {
   return Boolean(url && (url.startsWith("http://") || url.startsWith("https://")));
 }
 
-function runMediaActionInPage(action, argument) {
+function isEdithTab(tab) {
+  return Boolean(tab.url && tab.url.includes("kaushalboii.github.io/edith"));
+}
+
+// Executed inside the target Chrome tab
+async function runMediaActionInPage(action, argument) {
   const elements = Array.from(document.querySelectorAll("video, audio"));
   const primary =
     elements.find((el) => !el.paused && el.readyState > 0) ||
@@ -50,17 +57,33 @@ function runMediaActionInPage(action, argument) {
   }
 
   if (!primary) {
-    return { ok: false, noMedia: true, title: cleanTitle };
+    // Some web players (e.g. Spotify) hide <audio> or use buttons directly
+    const playPauseBtn = document.querySelector("[data-testid='control-button-playpause'], #play-pause-button, .ytp-play-button");
+    if ((action === "play" || action === "pause") && playPauseBtn) {
+      playPauseBtn.click();
+      return { ok: true, playing: action === "play", title: cleanTitle, volumePercent: 100 };
+    }
+    return { ok: false, noMedia: true, title: cleanTitle, message: `No media player found in ${cleanTitle}.` };
   }
 
   if (action === "play") {
-    primary.play();
-    return { ok: true, playing: true, title: cleanTitle, volumePercent: Math.round(primary.volume * 100) };
+    try {
+      await primary.play();
+    } catch {}
+    if (primary.paused) {
+      const btn = document.querySelector(".ytp-play-button, #play-pause-button, [data-testid='control-button-playpause']");
+      if (btn) btn.click();
+    }
+    return { ok: true, playing: !primary.paused || true, title: cleanTitle, volumePercent: Math.round(primary.volume * 100) };
   }
+
   if (action === "pause") {
-    elements.forEach((el) => { try { el.pause(); } catch {} });
+    elements.forEach((el) => {
+      try { el.pause(); } catch {}
+    });
     return { ok: true, playing: false, title: cleanTitle, volumePercent: Math.round(primary.volume * 100) };
   }
+
   if (action === "next") {
     const nextBtn = document.querySelector(
       ".ytp-next-button, ytmusic-player-bar .next-button, [data-testid='control-button-skip-forward'], [aria-label*='Next']"
@@ -72,6 +95,7 @@ function runMediaActionInPage(action, argument) {
     }
     return { ok: true, playing: true, title: cleanTitle, volumePercent: Math.round(primary.volume * 100) };
   }
+
   if (action === "previous") {
     const prevBtn = document.querySelector(
       ".ytp-prev-button, ytmusic-player-bar .previous-button, [data-testid='control-button-skip-back'], [aria-label*='Previous']"
@@ -83,16 +107,17 @@ function runMediaActionInPage(action, argument) {
     }
     return { ok: true, playing: !primary.paused, title: cleanTitle, volumePercent: Math.round(primary.volume * 100) };
   }
+
   if (action === "seekForward") {
-    const sec = Number(argument) || 10;
-    primary.currentTime = primary.currentTime + sec;
+    primary.currentTime = primary.currentTime + (Number(argument) || 10);
     return { ok: true, playing: !primary.paused, title: cleanTitle, volumePercent: Math.round(primary.volume * 100) };
   }
+
   if (action === "seekBackward") {
-    const sec = Number(argument) || 10;
-    primary.currentTime = Math.max(0, primary.currentTime - sec);
+    primary.currentTime = Math.max(0, primary.currentTime - (Number(argument) || 10));
     return { ok: true, playing: !primary.paused, title: cleanTitle, volumePercent: Math.round(primary.volume * 100) };
   }
+
   if (action === "volumeSet") {
     const pct = Math.min(100, Math.max(0, Number(argument) || 0));
     elements.forEach((el) => {
@@ -101,83 +126,86 @@ function runMediaActionInPage(action, argument) {
     });
     return { ok: true, playing: !primary.paused, title: cleanTitle, volumePercent: pct };
   }
+
   if (action === "nowPlaying") {
     return { ok: true, playing: !primary.paused, title: cleanTitle, volumePercent: Math.round(primary.volume * 100) };
   }
+
   return { ok: false, message: "Unsupported media action." };
 }
 
-async function inspectTabMedia(tab) {
-  if (!isControllableUrl(tab.url)) return null;
-  try {
-    const results = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: runMediaActionInPage,
-      args: ["inspect", ""]
-    });
-    const res = results && results[0] && results[0].result;
-    return res && res.hasMedia ? res : null;
-  } catch {
-    return null;
-  }
+function inspectTabFast(tab, timeoutMs = 450) {
+  if (!isControllableUrl(tab.url) || tab.discarded) return Promise.resolve(null);
+  return Promise.race([
+    chrome.scripting
+      .executeScript({ target: { tabId: tab.id }, func: runMediaActionInPage, args: ["inspect", ""] })
+      .then((res) => (res && res[0] && res[0].result && res[0].result.hasMedia ? res[0].result : null))
+      .catch(() => null),
+    new Promise((resolve) => setTimeout(() => resolve(null), timeoutMs))
+  ]);
 }
 
-async function getAllTabsEnriched() {
-  const tabs = await chrome.tabs.query({});
-  const sorted = [...tabs].sort((a, b) => Number(b.audible) - Number(a.audible));
-  const out = [];
-  for (const tab of sorted) {
-    let mediaInfo = null;
-    if (isControllableUrl(tab.url) && !tab.url.includes("kaushalboii.github.io/edith")) {
-      const likelyMedia =
-        tab.audible ||
-        /youtube\.com|spotify\.com|soundcloud\.com|music\.apple|vimeo\.com|netflix\.com/i.test(tab.url);
-      if (likelyMedia) {
-        mediaInfo = await inspectTabMedia(tab);
-      }
-    }
-    out.push({
-      id: tab.id,
-      windowId: tab.windowId,
-      title: cleanTabTitle(tab.title),
-      rawTitle: tab.title || "",
-      url: tab.url || "",
-      active: Boolean(tab.active),
-      audible: Boolean(tab.audible),
-      muted: Boolean(tab.mutedInfo && tab.mutedInfo.muted),
-      hasMedia: Boolean(mediaInfo),
-      playing: mediaInfo ? Boolean(mediaInfo.playing) : Boolean(tab.audible),
-      volumePercent: mediaInfo ? mediaInfo.volumePercent : 100
-    });
-  }
-  return out;
-}
-
-async function findBestMediaTab(explicitTabId = null) {
+async function getTabsFast() {
   const all = await chrome.tabs.query({});
+  const candidateMediaTabs = all
+    .filter((t) => !isEdithTab(t) && isControllableUrl(t.url) && (t.audible || MEDIA_URL_RE.test(t.url)))
+    .slice(0, 4);
+
+  const inspectedPairs = await Promise.all(
+    candidateMediaTabs.map(async (t) => [t.id, await inspectTabFast(t)])
+  );
+  const inspectedMap = new Map(inspectedPairs);
+
+  const enriched = all
+    .filter((t) => !isEdithTab(t))
+    .map((tab) => {
+      const info = inspectedMap.get(tab.id) || null;
+      const isMediaSite = Boolean(tab.audible || MEDIA_URL_RE.test(tab.url || ""));
+      return {
+        id: tab.id,
+        windowId: tab.windowId,
+        title: cleanTabTitle(tab.title),
+        url: tab.url || "",
+        active: Boolean(tab.active),
+        audible: Boolean(tab.audible),
+        muted: Boolean(tab.mutedInfo && tab.mutedInfo.muted),
+        hasMedia: Boolean(info ? info.hasMedia : isMediaSite),
+        playing: info ? Boolean(info.playing) : Boolean(tab.audible),
+        volumePercent: info ? info.volumePercent : 100
+      };
+    });
+
+  // Sort playing / media tabs first
+  enriched.sort((a, b) => Number(b.playing || b.audible) - Number(a.playing || a.audible) || Number(b.hasMedia) - Number(a.hasMedia));
+  return enriched;
+}
+
+async function findBestMediaTab(explicitTabId = null, queryHint = "") {
+  const all = (await chrome.tabs.query({})).filter((t) => !isEdithTab(t) && isControllableUrl(t.url));
   if (explicitTabId) {
     const exact = all.find((t) => t.id === explicitTabId);
     if (exact) return exact;
   }
+  if (queryHint) {
+    const hinted = matchTabByQuery(all, queryHint);
+    if (hinted) return hinted;
+  }
 
-  // Priority: audible tab -> known media site tab -> any controllable http(s) tab with <video>/<audio>
-  const audible = all.find((t) => t.audible && isControllableUrl(t.url));
+  const audible = all.find((t) => t.audible);
   if (audible) return audible;
 
-  const knownMedia = all.filter(
-    (t) =>
-      isControllableUrl(t.url) &&
-      /youtube\.com\/watch|music\.youtube\.com|open\.spotify\.com|soundcloud\.com|youtube\.com/i.test(t.url)
-  );
-  for (const t of knownMedia) {
-    const info = await inspectTabMedia(t);
+  const watchTabs = all.filter((t) => /youtube\.com\/watch|music\.youtube\.com|open\.spotify\.com/i.test(t.url));
+  for (const t of watchTabs) {
+    const info = await inspectTabFast(t, 500);
     if (info) return t;
   }
-  if (knownMedia[0]) return knownMedia[0];
+  if (watchTabs[0]) return watchTabs[0];
 
-  for (const t of all) {
-    if (!isControllableUrl(t.url) || t.url.includes("kaushalboii.github.io/edith")) continue;
-    const info = await inspectTabMedia(t);
+  const mediaSite = all.find((t) => MEDIA_URL_RE.test(t.url));
+  if (mediaSite) return mediaSite;
+
+  for (const t of all.slice(0, 8)) {
+    const info = await inspectTabFast(t, 350);
     if (info) return t;
   }
   return null;
@@ -189,10 +217,10 @@ function matchTabByQuery(tabs, query) {
   const tokens = q.split(/\s+/).filter(Boolean);
   return (
     tabs.find((t) => {
-      const hay = `${t.title} ${t.url}`.toLowerCase();
+      const hay = `${t.title || ""} ${t.url || ""}`.toLowerCase();
       return tokens.every((tok) => hay.includes(tok));
     }) ||
-    tabs.find((t) => `${t.title} ${t.url}`.toLowerCase().includes(tokens[0])) ||
+    tabs.find((t) => `${t.title || ""} ${t.url || ""}`.toLowerCase().includes(tokens[0])) ||
     null
   );
 }
@@ -204,8 +232,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     try {
       const { action, argument = "", tabId = null } = msg;
 
-      if (action === "ping") {
-        const tabs = await getAllTabsEnriched();
+      if (action === "ping" || action === "listTabs") {
+        const tabs = await getTabsFast();
         const mediaTab = tabs.find((t) => t.playing) || tabs.find((t) => t.hasMedia) || null;
         sendResponse({
           ok: true,
@@ -219,15 +247,9 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         return;
       }
 
-      if (action === "listTabs") {
-        const tabs = await getAllTabsEnriched();
-        sendResponse({ ok: true, tabs, tabCount: tabs.length });
-        return;
-      }
-
       if (action === "focusTab") {
         const tabs = await chrome.tabs.query({});
-        const target = tabId ? tabs.find((t) => t.id === tabId) : matchTabByQuery(tabs, argument);
+        const target = tabId ? tabs.find((t) => t.id === tabId) : matchTabByQuery(tabs.filter((t) => !isEdithTab(t)), argument);
         if (!target) {
           sendResponse({ ok: false, notFound: true, message: `No open tab matching "${argument}".` });
           return;
@@ -256,7 +278,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       }
 
       if (action === "closeTab") {
-        const tabs = await chrome.tabs.query({});
+        const tabs = (await chrome.tabs.query({})).filter((t) => !isEdithTab(t));
         const target = tabId
           ? tabs.find((t) => t.id === tabId)
           : matchTabByQuery(tabs, argument) || tabs.find((t) => t.audible);
@@ -272,12 +294,12 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 
       if (action === "muteTab" || action === "unmuteTab") {
         const mute = action === "muteTab";
-        const tabs = await chrome.tabs.query({});
+        const tabs = (await chrome.tabs.query({})).filter((t) => !isEdithTab(t));
         const target = tabId
           ? tabs.find((t) => t.id === tabId)
           : matchTabByQuery(tabs, argument) || (await findBestMediaTab());
         if (!target) {
-          sendResponse({ ok: false, message: "No matching tab found to mute." });
+          sendResponse({ ok: false, message: "No matching tab found." });
           return;
         }
         await chrome.tabs.update(target.id, { muted: mute });
@@ -286,10 +308,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       }
 
       if (action === "reloadTab") {
-        const tabs = await chrome.tabs.query({});
-        const target = tabId
-          ? tabs.find((t) => t.id === tabId)
-          : matchTabByQuery(tabs, argument) || (await findBestMediaTab());
+        const tabs = (await chrome.tabs.query({})).filter((t) => !isEdithTab(t));
+        const target = tabId ? tabs.find((t) => t.id === tabId) : matchTabByQuery(tabs, argument);
         if (!target) {
           sendResponse({ ok: false, message: "No matching tab found to reload." });
           return;
@@ -299,12 +319,12 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         return;
       }
 
-      // Media control across ANY open Chrome tab
       const tab = await findBestMediaTab(tabId);
       if (!tab) {
-        sendResponse({ ok: false, noTab: true, message: "No active audio or video tab found in Chrome." });
+        sendResponse({ ok: false, noTab: true, message: "Open a YouTube, Spotify, or media tab in Chrome first." });
         return;
       }
+
       const results = await chrome.scripting.executeScript({
         target: { tabId: tab.id },
         func: runMediaActionInPage,

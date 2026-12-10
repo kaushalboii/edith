@@ -1,5 +1,6 @@
 chrome.tabs.query({}, (tabs) => {
-  const audible = tabs.filter((t) => t.audible).length;
+  const controllable = tabs.filter((t) => t.url && !t.url.includes("kaushalboii.github.io/edith"));
+  const audible = controllable.filter((t) => t.audible).length;
   document.getElementById("tabSummary").textContent =
-    `${tabs.length} Chrome tabs accessible (${audible} playing audio).`;
+    `${controllable.length} Chrome tabs ready (${audible} playing audio).`;
 });
