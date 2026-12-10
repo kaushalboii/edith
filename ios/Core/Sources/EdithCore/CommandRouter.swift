@@ -42,6 +42,7 @@ public enum MusicIntent: Equatable, Sendable {
 
 public enum RoutedCommand: Equatable, Sendable {
     case music(MusicIntent, target: DeviceTarget)
+    case diagnostics
     case lockEdith
     case sleepEdith
     case wakeEdith
@@ -123,9 +124,12 @@ public enum CommandRouter {
 
         let joined = words.joined(separator: " ")
 
-        // Security & Sleep/Wake
-        if matchesAny(joined, phrases: ["lock yourself", "lock edith", "lock now", "personal lock"]) {
+        // Security & Diagnostics
+        if matchesAny(joined, phrases: ["lock yourself", "lock edith", "lock now", "personal lock", "omega lock", "protocol zero"]) {
             return .lockEdith
+        }
+        if matchesAny(joined, phrases: ["diagnostics", "status report", "system check", "suit status"]) {
+            return .diagnostics
         }
         if matchesAny(joined, phrases: ["go to sleep", "sleep mode", "stop listening", "go off"]) {
             return .sleepEdith
@@ -180,7 +184,8 @@ public enum CommandRouter {
 
     private static func parseMusicIntent(words: [String], joined: String) -> MusicIntent? {
         if matchesAny(joined, phrases: [
-            "pause", "stop the song", "stop music", "stop playing", "hold the music", "pause music", "pause the song"
+            "pause", "stop the song", "stop music", "stop playing", "hold the music", "pause music", "pause the song",
+            "kill the music", "cut the audio", "kill music"
         ]) {
             return .pause
         }
@@ -205,10 +210,10 @@ public enum CommandRouter {
         if let pct = extractVolumePercent(words: words, joined: joined) {
             return .volumeSet(pct)
         }
-        if matchesAny(joined, phrases: ["volume up", "louder", "turn it up", "increase volume", "raise volume"]) {
+        if matchesAny(joined, phrases: ["volume up", "louder", "turn it up", "increase volume", "raise volume", "boost volume"]) {
             return .volumeUp
         }
-        if matchesAny(joined, phrases: ["volume down", "quieter", "turn it down", "lower volume", "decrease volume"]) {
+        if matchesAny(joined, phrases: ["volume down", "quieter", "turn it down", "lower volume", "decrease volume", "drop volume"]) {
             return .volumeDown
         }
         if matchesAny(joined, phrases: ["play", "resume", "continue music", "unpause", "start music", "play song"]) {

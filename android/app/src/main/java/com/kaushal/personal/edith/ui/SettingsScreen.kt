@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kaushal.personal.edith.core.VoiceStyle
 import com.kaushal.personal.edith.services.AiProviderChoice
 import com.kaushal.personal.edith.services.EdithCoordinator
 
@@ -26,6 +27,7 @@ fun SettingsScreen(coordinator: EdithCoordinator) {
     var newPin by remember { mutableStateOf("") }
     var pinFeedback by remember { mutableStateOf("") }
     var selectedAi by remember { mutableStateOf(coordinator.settings.aiProvider) }
+    var selectedVoiceStyle by remember { mutableStateOf(coordinator.settings.voiceStyle) }
     var geminiKey by remember { mutableStateOf(coordinator.settings.geminiKey) }
     var claudeKey by remember { mutableStateOf(coordinator.settings.anthropicKey) }
     var openAIKey by remember { mutableStateOf(coordinator.settings.openAIKey) }
@@ -140,6 +142,20 @@ fun SettingsScreen(coordinator: EdithCoordinator) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
+
+        Text("Voice Personality", color = Color(0xFF00E5FF), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+        VoiceStyle.entries.forEach { style ->
+            Row(modifier = Modifier.fillMaxWidth()) {
+                RadioButton(
+                    selected = selectedVoiceStyle == style,
+                    onClick = {
+                        selectedVoiceStyle = style
+                        coordinator.settings.voiceStyle = style
+                    }
+                )
+                Text(style.label, color = Color.White, modifier = Modifier.padding(top = 12.dp))
+            }
+        }
 
         Text("Speech Rate: ${"%.2f".format(speechRate)}x", color = Color.White, fontSize = 13.sp)
         Slider(

@@ -1,10 +1,9 @@
-// EDITH Interactive Playground: Real Web Audio Synth Music + Speech Recognition + TTS + Dual-Phone Simulator
+// E.D.I.T.H. Stark Tactical OS Interactive Engine
 
 const state = {
   activeDevice: "ios",
   locked: false,
-  audioStarted: false,
-  pendingGesturePrompt: null,
+  voiceStyle: "stark",
   capabilities: {
     voiceListener: true,
     spokenNarration: true,
@@ -21,9 +20,9 @@ const state = {
       trackIndex: 0,
       volume: 65,
       tracks: [
-        { title: "Starboy (Synthwave)", artist: "Kaushal's iPhone · EDITH Synth", notes: [220, 261.63, 329.63, 392.0], tempoMs: 360 },
-        { title: "Blinding Lights (Pulse)", artist: "Kaushal's iPhone · EDITH Synth", notes: [293.66, 349.23, 440.0, 523.25], tempoMs: 300 },
-        { title: "Levitating (Arp)", artist: "Kaushal's iPhone · EDITH Synth", notes: [246.94, 311.13, 369.99, 493.88], tempoMs: 330 }
+        { title: "Back in Black (Stark Synth)", artist: "Kaushal's iPhone · Acoustics", notes: [220, 261.63, 329.63, 392.0], tempoMs: 340 },
+        { title: "Shoot to Thrill (Pulse)", artist: "Kaushal's iPhone · Acoustics", notes: [293.66, 349.23, 440.0, 523.25], tempoMs: 300 },
+        { title: "Arc Reactor Overdrive", artist: "Kaushal's iPhone · Acoustics", notes: [246.94, 311.13, 369.99, 493.88], tempoMs: 320 }
       ]
     },
     android: {
@@ -32,56 +31,88 @@ const state = {
       trackIndex: 0,
       volume: 70,
       tracks: [
-        { title: "Midnight City (Synth)", artist: "Kaushal's Android · EDITH Synth", notes: [261.63, 329.63, 392.0, 493.88], tempoMs: 340 },
-        { title: "Nightcall (Bassline)", artist: "Kaushal's Android · EDITH Synth", notes: [196.0, 246.94, 293.66, 392.0], tempoMs: 400 },
-        { title: "Instant Crush (Chords)", artist: "Kaushal's Android · EDITH Synth", notes: [233.08, 293.66, 349.23, 466.16], tempoMs: 350 }
+        { title: "Midnight City (Stark Mix)", artist: "Kaushal's Android · Acoustics", notes: [261.63, 329.63, 392.0, 493.88], tempoMs: 340 },
+        { title: "Iron Man MK-85 Arp", artist: "Kaushal's Android · Acoustics", notes: [196.0, 246.94, 293.66, 392.0], tempoMs: 380 },
+        { title: "Jarvis Telemetry Groove", artist: "Kaushal's Android · Acoustics", notes: [233.08, 293.66, 349.23, 466.16], tempoMs: 350 }
       ]
     }
   }
 };
 
 const capMeta = {
-  voiceListener: "Voice Listener",
-  spokenNarration: "Spoken Narration (Say What I Do)",
-  musicControl: "Music Control",
-  ownerLock: "Owner Biometric & PIN Lock",
-  wakePhraseGate: "Personal Wake-Phrase Gate",
-  crossDeviceLink: "Cross-Device EDITH Link",
-  airpodsHeadGestures: "AirPods Head Gestures"
+  voiceListener: "VOX · Voice Listener",
+  spokenNarration: "Spoken Confirmation",
+  musicControl: "Acoustics · Music Control",
+  ownerLock: "Biometric + PIN Shield",
+  wakePhraseGate: "Wake-Phrase Gate (\"EDITH\")",
+  crossDeviceLink: "Stark Link (iOS ↔ Android)",
+  airpodsHeadGestures: "Neural Motion · AirPods"
 };
 
 const pipelineData = [
   {
-    title: "01 · AirPods / Phone Microphone",
-    desc: "Captures continuous speech (`SFSpeechRecognizer` / `SpeechRecognizer`) while dropping mic buffers whenever EDITH speaks so she never triggers herself.",
+    title: "01 · VOX & AirPods Microphone",
+    desc: "Always-on speech capture (`SFSpeechRecognizer` / `SpeechRecognizer`) with RMS energy feed driving the Arc Reactor core and mic suppression while E.D.I.T.H. speaks.",
     files: "ios/App/Services/VoiceListener.swift · android/.../services/VoiceService.kt"
   },
   {
-    title: "02 · Personal Owner Lock Gate",
-    desc: "Before executing anything, EDITH verifies Face ID / BiometricPrompt + salted SHA-256 personal PIN stored strictly in Keychain / EncryptedSharedPreferences.",
+    title: "02 · Stark Biometric & PIN Shield",
+    desc: "Restricts activation exclusively to Kaushal via Face ID / BiometricPrompt + salted SHA-256 PIN in Keychain / EncryptedSharedPreferences, plus instant `EDITH omega lock`.",
     files: "ios/Core/Sources/EdithCore/OwnerSecurity.swift · android/.../core/OwnerSecurity.kt"
   },
   {
-    title: "03 · Capability Toggles Enforcement",
-    desc: "Every parsed intent is checked against `CapabilitySet`. If Music Control or Cross-Device Link is toggled OFF, EDITH refuses and tells you which toggle blocked it.",
+    title: "03 · Suit Subsystem Matrix (Toggles)",
+    desc: "Every intent is checked against `CapabilitySet`. If Acoustics or Stark Link is offline in your toggles, E.D.I.T.H. blocks execution and tells you why.",
     files: "ios/Core/Sources/EdithCore/Capabilities.swift · android/.../core/CapabilityKey.kt"
   },
   {
-    title: "04 · Instant Local Router + EDITH Link",
-    desc: "Local music commands run in 0ms (`MPMusicPlayerController` on iOS, `MediaSession` + `AudioManager` on Android). Cross-device commands sign an `edith-link/v1` HTTP/JSON packet.",
+    title: "04 · Instant Local Router + Stark Link v1",
+    desc: "Deterministic 0ms local router (`CommandRouter`) controls Apple Music / Android `MediaSession` & `AudioManager`, or dispatches SHA-256 signed `edith-link/v1` packets across devices.",
     files: "ios/Core/Sources/EdithCore/CommandRouter.swift · shared/EDITH_LINK_PROTOCOL.md"
   },
   {
-    title: "05 · Spoken Action Confirmation",
-    desc: "Every executed action speaks back clearly ('Paused the song.', 'Skipped to Blinding Lights.') and logs into the live Activity Feed.",
-    files: "ios/App/Services/AudioService.swift · android/.../services/VoiceService.kt"
+    title: "05 · Stark Tactical Voice Confirmation",
+    desc: "Speaks back every action in `Stark Tactical` (\"Audio suspended, Boss.\") or `Concise Standard` mode and logs full telemetry.",
+    files: "ios/Core/Sources/EdithCore/StarkVoice.swift · android/.../core/StarkVoice.kt"
   }
 ];
 
-// --- Web Audio Synth Engine (plays real audible demo music!) ---
+// --- Web Audio Engine (Music Synth + Stark UI SFX) ---
 let audioCtx = null;
 let synthTimer = null;
 let stepIdx = 0;
+
+function getAudioCtx() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+
+function playHudChime(kind = "ok") {
+  if (!document.getElementById("hudSfxToggle").checked) return;
+  const ctx = getAudioCtx();
+  if (!ctx) return;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "sine";
+  const now = ctx.currentTime;
+  if (kind === "lock") {
+    osc.frequency.setValueAtTime(620, now);
+    osc.frequency.exponentialRampToValueAtTime(240, now + 0.16);
+  } else {
+    osc.frequency.setValueAtTime(740, now);
+    osc.frequency.exponentialRampToValueAtTime(1180, now + 0.1);
+  }
+  gain.gain.setValueAtTime(0.06, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.19);
+}
 
 function syncAudioEngine() {
   const realOn = document.getElementById("realAudioToggle").checked;
@@ -94,13 +125,8 @@ function syncAudioEngine() {
   }
   const playingDev = active.playing ? active : (state.devices.ios.playing ? state.devices.ios : state.devices.android);
   const track = playingDev.tracks[playingDev.trackIndex];
-
-  if (!audioCtx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (AC) audioCtx = new AC();
-  }
-  if (!audioCtx) return;
-  if (audioCtx.state === "suspended") audioCtx.resume();
+  const ctx = getAudioCtx();
+  if (!ctx) return;
 
   if (synthTimer) clearInterval(synthTimer);
   synthTimer = setInterval(() => {
@@ -112,48 +138,41 @@ function syncAudioEngine() {
     const freq = t.notes[stepIdx % t.notes.length];
     stepIdx += 1;
 
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
     osc.type = "triangle";
-    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
     const vol = Math.max(0.001, (dev.volume / 100) * 0.14);
-    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.28);
+    gain.gain.setValueAtTime(vol, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.28);
     osc.connect(gain);
-    gain.connect(audioCtx.destination);
+    gain.connect(ctx.destination);
     osc.start();
-    osc.stop(audioCtx.currentTime + 0.3);
+    osc.stop(ctx.currentTime + 0.3);
   }, track.tempoMs);
 }
 
-// --- Animated Waveform Canvas ---
+// --- Waveform Canvas ---
 const canvas = document.getElementById("waveCanvas");
 const ctx2d = canvas.getContext("2d");
 let wavePhase = 0;
-let waveEnergy = 0.15;
+let waveEnergy = 0.16;
 
 function drawWave() {
   const w = canvas.width;
   const h = canvas.height;
   ctx2d.clearRect(0, 0, w, h);
-
   const anyPlaying = state.devices.ios.playing || state.devices.android.playing;
-  const targetEnergy = anyPlaying ? 0.72 : 0.14;
-  waveEnergy += (targetEnergy - waveEnergy) * 0.08;
-  wavePhase += 0.08;
+  waveEnergy += ((anyPlaying ? 0.78 : 0.16) - waveEnergy) * 0.08;
+  wavePhase += 0.09;
 
-  const grad = ctx2d.createLinearGradient(0, 0, w, 0);
-  grad.addColorStop(0, "#3b82f6");
-  grad.addColorStop(0.5, "#a855f7");
-  grad.addColorStop(1, "#38bdf8");
-
-  ctx2d.strokeStyle = grad;
-  ctx2d.lineWidth = 2.5;
+  ctx2d.strokeStyle = "#00f0ff";
+  ctx2d.lineWidth = 2.4;
   ctx2d.beginPath();
   for (let x = 0; x <= w; x += 4) {
     const norm = x / w;
     const env = Math.sin(norm * Math.PI);
-    const y = h / 2 + Math.sin(norm * 14 + wavePhase) * (h * 0.36) * waveEnergy * env;
+    const y = h / 2 + Math.sin(norm * 16 + wavePhase) * (h * 0.36) * waveEnergy * env;
     if (x === 0) ctx2d.moveTo(x, y);
     else ctx2d.lineTo(x, y);
   }
@@ -179,13 +198,13 @@ function renderAll() {
   phoneBody.classList.toggle("hidden", locked);
 
   document.getElementById("activeDeviceLabel").textContent = dev.label;
-  document.getElementById("phoneOwnerBadge").textContent = `KAUSHAL · ${dev.label} · ${dev.playing ? "PLAYING" : "READY"}`;
+  document.getElementById("phoneOwnerBadge").textContent = `BOSS: KAUSHAL // ${dev.label}`;
   document.getElementById("miniReactor").classList.toggle("active", !locked);
   document.getElementById("phoneListeningStatus").textContent = dev.playing
-    ? `Playing on ${dev.label} · Listening`
-    : `Standby on ${dev.label} · Say "EDITH..."`;
+    ? `ACOUSTICS ONLINE // ${dev.label}`
+    : `ARC CORE STANDBY // ${dev.label}`;
 
-  document.getElementById("mwState").textContent = dev.playing ? "PLAYING" : "PAUSED";
+  document.getElementById("mwState").textContent = dev.playing ? "ONLINE" : "PAUSED";
   document.getElementById("mwState").className = "mw-state" + (dev.playing ? "" : " paused");
   document.getElementById("mwTitle").textContent = track.title;
   document.getElementById("mwArtist").textContent = track.artist;
@@ -193,12 +212,15 @@ function renderAll() {
   document.getElementById("mwVolFill").style.width = `${dev.volume}%`;
   document.getElementById("mwPlayPauseBtn").textContent = dev.playing ? "⏸" : "▶";
 
-  document.getElementById("linkIosPill").textContent = `${state.devices.ios.playing ? "PLAYING" : "PAUSED"} · ${state.devices.ios.volume}%`;
-  document.getElementById("linkAndPill").textContent = `${state.devices.android.playing ? "PLAYING" : "PAUSED"} · ${state.devices.android.volume}%`;
+  document.getElementById("linkIosPill").textContent = `${state.devices.ios.playing ? "ONLINE" : "PAUSED"} · ${state.devices.ios.volume}%`;
+  document.getElementById("linkAndPill").textContent = `${state.devices.android.playing ? "ONLINE" : "PAUSED"} · ${state.devices.android.volume}%`;
+
+  document.getElementById("teleAcoustics").textContent = state.capabilities.musicControl ? "ARMED" : "OFFLINE";
+  document.getElementById("teleLink").textContent = state.capabilities.crossDeviceLink ? "iOS ↔ AND · SHA-256" : "OFFLINE";
+  document.getElementById("teleShield").textContent = locked ? "LOCKED" : (state.capabilities.ownerLock ? "ARMED" : "BYPASSED");
 
   heroAura.classList.toggle("active", !locked && (dev.playing || state.capabilities.voiceListener));
   edgeGlow.classList.toggle("active", !locked && dev.playing);
-
   syncAudioEngine();
 }
 
@@ -211,7 +233,8 @@ function renderToggles() {
     row.innerHTML = `<span>${label}</span><input type="checkbox" ${state.capabilities[key] ? "checked" : ""} />`;
     row.querySelector("input").addEventListener("change", (e) => {
       state.capabilities[key] = e.target.checked;
-      addLog("TOGGLE", `${label} -> ${e.target.checked ? "ON" : "OFF"}`);
+      playHudChime("ok");
+      addLog("MATRIX", `${label} -> ${e.target.checked ? "ARMED" : "OFFLINE"}`);
       renderAll();
     });
     container.appendChild(row);
@@ -231,23 +254,49 @@ function speak(text) {
     addLog("MUTED", `(Spoken narration OFF) ${text}`);
     return;
   }
-  addLog("EDITH", text);
+  addLog("E.D.I.T.H.", text);
   if (document.getElementById("browserVoiceToggle").checked && "speechSynthesis" in window) {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.rate = 1.05;
+    u.rate = 1.06;
     window.speechSynthesis.speak(u);
   }
+}
+
+function formatReply(action, dev, isCrossDevice, targetName) {
+  const stark = state.voiceStyle === "stark";
+  const prefix = isCrossDevice ? `Via Stark Link on ${targetName}: ` : "";
+  const t = dev.tracks[dev.trackIndex];
+  if (!stark) {
+    switch (action) {
+      case "pause": return prefix + "Paused the song.";
+      case "play": return prefix + "Resuming playback.";
+      case "next": return prefix + `Skipped to ${t.title}.`;
+      case "prev": return prefix + `Playing previous track ${t.title}.`;
+      case "now": return prefix + `Currently playing ${t.title} at ${dev.volume} percent.`;
+      case "vol": return prefix + `Volume set to ${dev.volume} percent.`;
+    }
+  }
+  switch (action) {
+    case "pause": return prefix + "Audio suspended, Boss. Standing by.";
+    case "play": return prefix + "Acoustics online. Resuming playback.";
+    case "next": return prefix + `Advancing track to ${t.title}.`;
+    case "prev": return prefix + `Rewinding to ${t.title}.`;
+    case "now": return prefix + `Active track: ${t.title}, gain at ${dev.volume} percent.`;
+    case "vol": return prefix + `Output gain calibrated to ${dev.volume} percent.`;
+  }
+  return text;
 }
 
 function handleCommand(raw) {
   const text = raw.trim();
   if (!text) return;
-  addLog("HEARD", text);
+  addLog("VOX", text);
   const lower = text.toLowerCase();
 
   if (state.capabilities.ownerLock && state.locked) {
-    speak("EDITH is locked for personal use. Unlock with Face ID or PIN 1947 first.");
+    playHudChime("lock");
+    speak("E.D.I.T.H. biometric lock engaged. Verify PIN 1947 or biometrics first.");
     renderAll();
     return;
   }
@@ -257,22 +306,38 @@ function handleCommand(raw) {
     return;
   }
 
-  if (lower.includes("lock yourself") || lower.includes("lock edith")) {
+  if (lower.includes("omega lock") || lower.includes("lock yourself") || lower.includes("lock edith")) {
     state.locked = true;
+    playHudChime("lock");
     renderAll();
-    speak("EDITH is now locked.");
+    speak("E.D.I.T.H. biometric lock engaged. Standing by for Kaushal.");
+    return;
+  }
+
+  if (lower.includes("status report") || lower.includes("diagnostics")) {
+    playHudChime("ok");
+    const acoustics = state.capabilities.musicControl ? "online" : "offline";
+    const link = state.capabilities.crossDeviceLink ? "armed" : "offline";
+    const shield = state.capabilities.ownerLock ? "active" : "bypassed";
+    speak(
+      state.voiceStyle === "stark"
+        ? `All systems nominal for Kaushal. Acoustics ${acoustics}, Stark Link ${link}, Biometric Shield ${shield}.`
+        : `Music ${acoustics}, Stark Link ${link}, Owner Lock ${shield}.`
+    );
     return;
   }
 
   if (!state.capabilities.musicControl) {
-    speak("Music control is turned off in your EDITH toggles.");
+    playHudChime("lock");
+    speak("Acoustics subsystem is offline in your Suit Matrix toggles.");
     return;
   }
 
   const targetKey = lower.includes("android") ? "android" : (lower.includes("iphone") ? "ios" : state.activeDevice);
   const isCrossDevice = targetKey !== state.activeDevice;
   if (isCrossDevice && !state.capabilities.crossDeviceLink) {
-    speak("Cross-device EDITH Link is turned off in your EDITH toggles.");
+    playHudChime("lock");
+    speak("Stark Link is offline in your Suit Matrix toggles.");
     return;
   }
 
@@ -290,39 +355,42 @@ function handleCommand(raw) {
       argument: arg,
       tokenHash: `sha256:${fakeHash}`
     }, null, 2);
-    if (isCrossDevice) addLog("LINK", `Signed ${action} sent to ${targetName}`);
+    if (isCrossDevice) addLog("STARK-LINK", `Signed ${action} -> ${targetName}`);
   };
 
-  if (lower.includes("pause") || lower.includes("stop")) {
+  if (lower.includes("pause") || lower.includes("stop") || lower.includes("kill")) {
     targetDev.playing = false;
+    playHudChime("ok");
     emitPacket("music.pause");
     renderAll();
-    speak(isCrossDevice ? `Paused the song on ${targetName}.` : "Paused the song.");
+    speak(formatReply("pause", targetDev, isCrossDevice, targetName));
     return;
   }
 
   if (lower.includes("next") || lower.includes("skip")) {
     targetDev.trackIndex = (targetDev.trackIndex + 1) % targetDev.tracks.length;
     targetDev.playing = true;
+    playHudChime("ok");
     emitPacket("music.next");
     renderAll();
-    speak(`Skipped to ${targetDev.tracks[targetDev.trackIndex].title}.`);
+    speak(formatReply("next", targetDev, isCrossDevice, targetName));
     return;
   }
 
   if (lower.includes("previous") || lower.includes("back")) {
     targetDev.trackIndex = (targetDev.trackIndex - 1 + targetDev.tracks.length) % targetDev.tracks.length;
     targetDev.playing = true;
+    playHudChime("ok");
     emitPacket("music.previous");
     renderAll();
-    speak(`Playing previous track ${targetDev.tracks[targetDev.trackIndex].title}.`);
+    speak(formatReply("prev", targetDev, isCrossDevice, targetName));
     return;
   }
 
   if (lower.includes("what is playing") || lower.includes("what's playing")) {
-    const t = targetDev.tracks[targetDev.trackIndex];
+    playHudChime("ok");
     emitPacket("music.nowPlaying");
-    speak(`Currently playing ${t.title} at ${targetDev.volume} percent volume.`);
+    speak(formatReply("now", targetDev, isCrossDevice, targetName));
     return;
   }
 
@@ -330,24 +398,26 @@ function handleCommand(raw) {
   if (lower.includes("volume") && volMatch) {
     const pct = Math.min(100, Math.max(0, Number(volMatch[1])));
     targetDev.volume = pct;
+    playHudChime("ok");
     emitPacket("music.volumeSet", String(pct));
     renderAll();
-    speak(`Volume set to ${pct} percent.`);
+    speak(formatReply("vol", targetDev, isCrossDevice, targetName));
     return;
   }
 
   if (lower.includes("play") || lower.includes("resume")) {
     targetDev.playing = true;
+    playHudChime("ok");
     emitPacket("music.play");
     renderAll();
-    speak("Resuming playback.");
+    speak(formatReply("play", targetDev, isCrossDevice, targetName));
     return;
   }
 
-  speak("Music-first mode active. Try pause, play, next song, previous, or volume.");
+  speak("Acoustics & diagnostics online, Boss. Try kill the music, next track, or status report.");
 }
 
-// --- AirPods Interactive Tilt + Nod / Shake / Stem ---
+// --- AirPods Interactive Reticle ---
 const airpodsStage = document.getElementById("airpods-hud");
 const airpodsTilt = document.getElementById("airpodsTilt");
 const gestureStatus = document.getElementById("gestureStatus");
@@ -356,41 +426,39 @@ airpodsStage.addEventListener("mousemove", (e) => {
   const rect = airpodsStage.getBoundingClientRect();
   const x = (e.clientX - rect.left) / rect.width - 0.5;
   const y = (e.clientY - rect.top) / rect.height - 0.5;
-  airpodsTilt.style.transform = `perspective(700px) rotateY(${x * 22}deg) rotateX(${-y * 18}deg)`;
+  airpodsTilt.style.transform = `perspective(700px) rotateY(${x * 24}deg) rotateX(${-y * 20}deg)`;
 });
 airpodsStage.addEventListener("mouseleave", () => {
   airpodsTilt.style.transform = "perspective(700px) rotateY(0deg) rotateX(0deg)";
 });
 
 document.getElementById("stemPressBtn").addEventListener("click", () => {
-  gestureStatus.textContent = "Stem triple-press detected -> Toggling playback";
+  gestureStatus.textContent = "STEM TRIPLE-PRESS // TOGGLING ACOUSTICS";
   const dev = state.devices[state.activeDevice];
-  handleCommand(dev.playing ? "EDITH, pause the song" : "EDITH, play music");
+  handleCommand(dev.playing ? "EDITH, kill the music" : "EDITH, play music");
 });
-
 document.getElementById("nodBtn").addEventListener("click", () => {
   airpodsTilt.style.transform = "perspective(700px) rotateX(-18deg)";
   setTimeout(() => { airpodsTilt.style.transform = "none"; }, 280);
   if (!state.capabilities.airpodsHeadGestures) {
-    gestureStatus.textContent = "AirPods Head Gestures are toggled OFF.";
+    gestureStatus.textContent = "NEURAL MOTION OFFLINE IN MATRIX";
     return;
   }
-  gestureStatus.textContent = "Nod detected -> Confirmed next track!";
+  gestureStatus.textContent = "NOD DETECTED // ADVANCING TRACK";
   handleCommand("EDITH, next song");
 });
-
 document.getElementById("shakeBtn").addEventListener("click", () => {
   airpodsTilt.style.transform = "perspective(700px) rotateY(-20deg)";
   setTimeout(() => { airpodsTilt.style.transform = "none"; }, 280);
   if (!state.capabilities.airpodsHeadGestures) {
-    gestureStatus.textContent = "AirPods Head Gestures are toggled OFF.";
+    gestureStatus.textContent = "NEURAL MOTION OFFLINE IN MATRIX";
     return;
   }
-  gestureStatus.textContent = "Shake detected -> Cancelled / paused music.";
-  handleCommand("EDITH, pause the song");
+  gestureStatus.textContent = "SHAKE DETECTED // AUDIO SUSPENDED";
+  handleCommand("EDITH, kill the music");
 });
 
-// --- Browser SpeechRecognition Mic ---
+// --- Mic SpeechRecognition ---
 const micBtn = document.getElementById("micBtn");
 const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (SpeechRec) {
@@ -399,59 +467,57 @@ if (SpeechRec) {
   rec.interimResults = false;
   micBtn.addEventListener("click", () => {
     if (!state.capabilities.voiceListener) {
-      speak("Voice listener is turned off in your EDITH toggles.");
+      speak("VOX listener is offline in your Suit Matrix.");
       return;
     }
     micBtn.classList.add("listening");
-    micBtn.textContent = "🎙 Listening...";
+    micBtn.textContent = "🎙 LISTENING...";
     rec.start();
   });
-  rec.onresult = (e) => {
-    const transcript = e.results[0][0].transcript;
-    handleCommand(transcript);
-  };
+  rec.onresult = (e) => handleCommand(e.results[0][0].transcript);
   rec.onend = () => {
     micBtn.classList.remove("listening");
-    micBtn.textContent = "🎙 Speak to EDITH";
+    micBtn.textContent = "🎙 VOX MIC";
   };
 } else {
   micBtn.addEventListener("click", () => {
-    speak("Browser Speech Recognition works in Chrome/Edge/Safari. Try typing or clicking any command chip!");
+    speak("Browser Speech Recognition requires Chrome, Edge, or Safari. Type or click any tactical command!");
   });
 }
 
-// --- Guided Demo Button ---
 document.getElementById("heroDemoBtn").addEventListener("click", () => {
   const steps = [
-    [0, "EDITH, play music"],
-    [1800, "EDITH, next song"],
-    [3600, "EDITH, pause the song on my Android"],
-    [5400, "EDITH, pause the song"]
+    [0, "EDITH, status report"],
+    [2200, "EDITH, play music"],
+    [4400, "EDITH, next song"],
+    [6600, "EDITH, pause the song on my Android"],
+    [8800, "EDITH, kill the music"]
   ];
   steps.forEach(([delay, cmd]) => setTimeout(() => handleCommand(cmd), delay));
 });
 
-// --- Wire Inputs & Phone UI ---
+document.getElementById("voiceStyleSelect").addEventListener("change", (e) => {
+  state.voiceStyle = e.target.value;
+  addLog("VOX-MODE", `Switched to ${state.voiceStyle === "stark" ? "Stark Tactical" : "Concise Standard"}`);
+});
+
 document.getElementById("runCommandBtn").addEventListener("click", () => {
   const inp = document.getElementById("commandInput");
   handleCommand(inp.value);
   inp.value = "";
 });
-
 document.getElementById("commandInput").addEventListener("keydown", (e) => {
   if (e.key === "Enter") {
     handleCommand(e.target.value);
     e.target.value = "";
   }
 });
-
 document.querySelectorAll("[data-cmd]").forEach((btn) => {
   btn.addEventListener("click", () => handleCommand(btn.dataset.cmd));
 });
-
 document.getElementById("mwPlayPauseBtn").addEventListener("click", () => {
   const dev = state.devices[state.activeDevice];
-  handleCommand(dev.playing ? "EDITH, pause the song" : "EDITH, play music");
+  handleCommand(dev.playing ? "EDITH, kill the music" : "EDITH, play music");
 });
 
 document.querySelectorAll(".dev-tab").forEach((tab) => {
@@ -459,7 +525,8 @@ document.querySelectorAll(".dev-tab").forEach((tab) => {
     document.querySelectorAll(".dev-tab").forEach((t) => t.classList.remove("active"));
     tab.classList.add("active");
     state.activeDevice = tab.dataset.device;
-    addLog("SWITCH", `Focused phone simulator on ${state.activeDevice.toUpperCase()}`);
+    playHudChime("ok");
+    addLog("NODE", `Switched cockpit target to ${state.activeDevice.toUpperCase()}`);
     renderAll();
   });
 });
@@ -476,7 +543,8 @@ document.querySelectorAll(".pnav").forEach((btn) => {
 document.getElementById("phoneLockNowBtn").addEventListener("click", () => {
   state.locked = true;
   document.getElementById("lockError").textContent = "";
-  addLog("SECURITY", "Owner Lock engaged.");
+  playHudChime("lock");
+  addLog("SHIELD", "Omega Lock engaged.");
   renderAll();
 });
 
@@ -486,17 +554,20 @@ document.getElementById("unlockPinBtn").addEventListener("click", () => {
     state.locked = false;
     document.getElementById("pinInput").value = "";
     document.getElementById("lockError").textContent = "";
-    speak("Welcome back, Kaushal.");
+    playHudChime("ok");
+    speak("Biometric clearance verified. Welcome back, Boss.");
     renderAll();
   } else {
-    document.getElementById("lockError").textContent = "Incorrect PIN. Demo PIN is 1947.";
+    playHudChime("lock");
+    document.getElementById("lockError").textContent = "Clearance denied. Demo PIN is 1947.";
   }
 });
 
 document.getElementById("unlockBioBtn").addEventListener("click", () => {
   state.locked = false;
   document.getElementById("lockError").textContent = "";
-  speak("Biometric verification passed. Welcome back, Kaushal.");
+  playHudChime("ok");
+  speak("Biometric scan confirmed. All systems online, Kaushal.");
   renderAll();
 });
 
@@ -504,13 +575,12 @@ document.getElementById("clearLogBtn").addEventListener("click", () => {
   activityLog.innerHTML = "";
 });
 
-// --- Pipeline Explorer ---
 function renderPipelineStage(idx) {
   const item = pipelineData[idx];
   document.getElementById("stageInspector").innerHTML = `
-    <h3 style="margin:0 0 6px">${item.title}</h3>
-    <p style="margin:0 0 8px;color:#98a2b3">${item.desc}</p>
-    <code style="color:#38bdf8;font-size:12px">${item.files}</code>
+    <h3 style="margin:0 0 6px;color:#00f0ff">${item.title}</h3>
+    <p style="margin:0 0 8px;color:#8aa3c4">${item.desc}</p>
+    <code style="color:#00f0ff;font-size:12px">${item.files}</code>
   `;
 }
 
@@ -525,4 +595,4 @@ document.querySelectorAll(".pipe-node").forEach((node) => {
 renderToggles();
 renderPipelineStage(0);
 renderAll();
-addLog("READY", "Interactive EDITH Personal Edition loaded.");
+addLog("BOOT", "E.D.I.T.H. Stark Tactical OS initialized for Kaushal.");

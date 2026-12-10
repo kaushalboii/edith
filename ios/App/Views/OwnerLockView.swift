@@ -20,20 +20,19 @@ struct OwnerLockView: View {
                 Spacer()
 
                 ZStack {
-                    Circle()
-                        .fill(Color.cyan.opacity(0.16))
-                        .frame(width: 92, height: 92)
+                    ArcReactorView(active: true, level: 0.25)
+                        .frame(width: 118, height: 118)
                     Image(systemName: settings.hasPinConfigured ? "lock.shield.fill" : "person.badge.key.fill")
-                        .font(.system(size: 38))
-                        .foregroundStyle(.cyan)
+                        .font(.system(size: 30))
+                        .foregroundStyle(.white)
                 }
 
                 VStack(spacing: 6) {
-                    Text("EDITH · PERSONAL EDITION")
-                        .font(.caption.weight(.semibold))
+                    Text("STARK INDUSTRIES · E.D.I.T.H. OS")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
                         .tracking(2)
-                        .foregroundStyle(.cyan)
-                    Text(settings.hasPinConfigured ? "Owner Verification" : "Activate for \(settings.ownerName)")
+                        .foregroundStyle(StarkPalette.cyan)
+                    Text(settings.hasPinConfigured ? "Biometric Clearance Required" : "Initialize for \(settings.ownerName)")
                         .font(.title2.bold())
                         .foregroundStyle(.white)
                     Text(settings.hasPinConfigured

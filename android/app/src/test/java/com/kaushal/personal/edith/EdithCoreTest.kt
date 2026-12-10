@@ -53,4 +53,12 @@ class EdithCoreTest {
         assertTrue(OwnerSecurity.verifyLinkPayload("secret-key", ts, "music.pause", providedHash = sig, now = ts + 5))
         assertFalse(OwnerSecurity.verifyLinkPayload("secret-key", ts, "music.pause", providedHash = sig, now = ts + 45))
     }
+
+    @Test
+    fun starkDiagnosticsAndTacticalVoice() {
+        val caps = CapabilitySet()
+        assertEquals(RoutedCommand.Diagnostics, CommandRouter.route("EDITH status report", caps))
+        assertEquals(RoutedCommand.Music(MusicIntent.Pause, DeviceTarget.LOCAL), CommandRouter.route("EDITH kill the music", caps))
+        assertEquals(RoutedCommand.LockEdith, CommandRouter.route("EDITH omega lock", caps))
+    }
 }

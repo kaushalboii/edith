@@ -6,6 +6,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.kaushal.personal.edith.core.CapabilityKey
 import com.kaushal.personal.edith.core.CapabilitySet
+import com.kaushal.personal.edith.core.VoiceStyle
 import java.util.UUID
 
 enum class AiProviderChoice(val id: String, val label: String) {
@@ -58,6 +59,10 @@ class PersonalSettings(context: Context) {
     var aiProvider: AiProviderChoice
         get() = AiProviderChoice.fromId(prefs.getString("aiProvider", "local"))
         set(v) = prefs.edit().putString("aiProvider", v.id).apply()
+
+    var voiceStyle: VoiceStyle
+        get() = VoiceStyle.fromId(prefs.getString("voiceStyle", "stark"))
+        set(v) = prefs.edit().putString("voiceStyle", v.id).apply()
 
     var speechRate: Float
         get() = prefs.getFloat("speechRate", 1.05f)

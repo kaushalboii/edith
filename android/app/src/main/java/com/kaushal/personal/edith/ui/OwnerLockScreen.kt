@@ -55,32 +55,20 @@ fun OwnerLockScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Box(
-                modifier = Modifier
-                    .size(88.dp)
-                    .background(Color(0x2200E5FF), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Lock,
-                    contentDescription = null,
-                    tint = Color(0xFF00E5FF),
-                    modifier = Modifier.size(38.dp)
-                )
-            }
+            ArcReactorOrb(active = true, modifier = Modifier.size(118.dp))
 
             Text(
-                text = "EDITH · PERSONAL EDITION",
-                color = Color(0xFF00E5FF),
-                fontSize = 12.sp,
+                text = "STARK INDUSTRIES · E.D.I.T.H. OS",
+                color = StarkColors.Cyan,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 2.sp
             )
 
             Text(
-                text = if (hasPin) "Owner Verification" else "Activate for ${settings.ownerName}",
+                text = if (hasPin) "Biometric Clearance Required" else "Initialize for ${settings.ownerName}",
                 color = Color.White,
-                fontSize = 24.sp,
+                fontSize = 23.sp,
                 fontWeight = FontWeight.Bold
             )
 

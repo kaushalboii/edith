@@ -20,6 +20,7 @@ sealed class MusicIntent(val protocolAction: String) {
 
 sealed class RoutedCommand {
     data class Music(val intent: MusicIntent, val target: DeviceTarget) : RoutedCommand()
+    data object Diagnostics : RoutedCommand()
     data object LockEdith : RoutedCommand()
     data object SleepEdith : RoutedCommand()
     data object WakeEdith : RoutedCommand()
@@ -91,8 +92,11 @@ object CommandRouter {
 
         val joined = words.joinToString(" ")
 
-        if (matchesAny(joined, listOf("lock yourself", "lock edith", "lock now", "personal lock"))) {
+        if (matchesAny(joined, listOf("lock yourself", "lock edith", "lock now", "personal lock", "omega lock", "protocol zero"))) {
             return RoutedCommand.LockEdith
+        }
+        if (matchesAny(joined, listOf("diagnostics", "status report", "system check", "suit status"))) {
+            return RoutedCommand.Diagnostics
         }
         if (matchesAny(joined, listOf("go to sleep", "sleep mode", "stop listening", "go off"))) {
             return RoutedCommand.SleepEdith
@@ -145,7 +149,7 @@ object CommandRouter {
     private fun parseMusicIntent(words: List<String>, joined: String): MusicIntent? {
         if (matchesAny(
                 joined,
-                listOf("pause", "stop the song", "stop music", "stop playing", "hold the music", "pause music", "pause the song")
+                listOf("pause", "stop the song", "stop music", "stop playing", "hold the music", "pause music", "pause the song", "kill the music", "cut the audio", "kill music")
             )
         ) return MusicIntent.Pause
 
@@ -173,10 +177,10 @@ object CommandRouter {
 
         extractVolumePercent(words, joined)?.let { return MusicIntent.VolumeSet(it) }
 
-        if (matchesAny(joined, listOf("volume up", "louder", "turn it up", "increase volume", "raise volume"))) {
+        if (matchesAny(joined, listOf("volume up", "louder", "turn it up", "increase volume", "raise volume", "boost volume"))) {
             return MusicIntent.VolumeUp
         }
-        if (matchesAny(joined, listOf("volume down", "quieter", "turn it down", "lower volume", "decrease volume"))) {
+        if (matchesAny(joined, listOf("volume down", "quieter", "turn it down", "lower volume", "decrease volume", "drop volume"))) {
             return MusicIntent.VolumeDown
         }
         if (matchesAny(joined, listOf("play", "resume", "continue music", "unpause", "start music", "play song"))) {

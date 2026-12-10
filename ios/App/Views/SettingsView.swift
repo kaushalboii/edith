@@ -42,6 +42,11 @@ struct SettingsView: View {
                 }
 
                 Section("Voice Output") {
+                    Picker("Voice Personality", selection: $settings.voiceStyle) {
+                        ForEach(VoiceStyle.allCases) { style in
+                            Text(style.label).tag(style)
+                        }
+                    }
                     HStack {
                         Text("Speech Rate")
                         Slider(value: $settings.speechRate, in: 0.35...0.65)

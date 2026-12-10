@@ -96,4 +96,21 @@ final class EdithCoreTests: XCTestCase {
         XCTAssertNil(detector.feed(pitch: 0.55, yaw: 0.05, at: t0.addingTimeInterval(0.3)))
         XCTAssertEqual(detector.feed(pitch: 0.02, yaw: -0.6, at: t0.addingTimeInterval(1.5)), .shake)
     }
+
+    func testStarkDiagnosticsAndTacticalPhrases() {
+        let caps = CapabilitySet()
+        XCTAssertEqual(CommandRouter.route(text: "EDITH status report", capabilities: caps), .diagnostics)
+        XCTAssertEqual(CommandRouter.route(text: "EDITH kill the music", capabilities: caps), .music(.pause, target: .local))
+        XCTAssertEqual(CommandRouter.route(text: "EDITH omega lock", capabilities: caps), .lockEdith)
+
+        let spoken = StarkVoice.formatMusicResult(
+            intent: .pause,
+            trackTitle: "Starboy",
+            artist: "The Weeknd",
+            volumePercent: 65,
+            target: .local,
+            style: .starkTactical
+        )
+        XCTAssertTrue(spoken.contains("Boss"))
+    }
 }

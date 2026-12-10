@@ -4,7 +4,10 @@ import android.content.Context
 import android.media.AudioManager
 import android.os.SystemClock
 import android.view.KeyEvent
+import com.kaushal.personal.edith.core.DeviceTarget
 import com.kaushal.personal.edith.core.MusicIntent
+import com.kaushal.personal.edith.core.StarkVoice
+import com.kaushal.personal.edith.core.VoiceStyle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,81 +45,56 @@ class MusicControlManager(private val context: Context) {
         )
     }
 
-    fun execute(intent: MusicIntent): String {
+    fun execute(intent: MusicIntent, style: VoiceStyle = VoiceStyle.STARK_TACTICAL): String {
         val controller = EdithNotificationListenerService.primaryController(context)
-        return when (intent) {
+        when (intent) {
             MusicIntent.Pause -> {
-                if (controller != null) {
-                    controller.transportControls.pause()
-                } else {
-                    dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PAUSE)
-                }
+                if (controller != null) controller.transportControls.pause()
+                else dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PAUSE)
                 refreshSnapshot()
                 _snapshot.value = _snapshot.value.copy(isPlaying = false)
-                "Paused the song."
             }
             MusicIntent.Play -> {
-                if (controller != null) {
-                    controller.transportControls.play()
-                } else {
-                    dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY)
-                }
+                if (controller != null) controller.transportControls.play()
+                else dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY)
                 refreshSnapshot()
                 _snapshot.value = _snapshot.value.copy(isPlaying = true)
-                "Resuming playback."
             }
             MusicIntent.Next -> {
-                if (controller != null) {
-                    controller.transportControls.skipToNext()
-                } else {
-                    dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
-                }
+                if (controller != null) controller.transportControls.skipToNext()
+                else dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
                 refreshSnapshot()
-                val title = _snapshot.value.title
-                if (title != "Nothing playing" && title != "Audio playing") {
-                    "Skipped to $title."
-                } else {
-                    "Skipped to the next track."
-                }
             }
             MusicIntent.Previous -> {
-                if (controller != null) {
-                    controller.transportControls.skipToPrevious()
-                } else {
-                    dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
-                }
+                if (controller != null) controller.transportControls.skipToPrevious()
+                else dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
                 refreshSnapshot()
-                "Playing the previous track."
             }
-            MusicIntent.NowPlaying -> {
-                refreshSnapshot()
-                val s = _snapshot.value
-                if (!s.isPlaying && s.title == "Nothing playing") {
-                    "No song is playing right now."
-                } else {
-                    "Currently playing ${s.title} by ${s.artist}."
-                }
-            }
+            MusicIntent.NowPlaying -> refreshSnapshot()
             MusicIntent.VolumeUp -> {
                 val target = (currentVolumePercent() + 15).coerceAtMost(100)
                 setVolumePercent(target)
-                "Volume raised to $target percent."
             }
             MusicIntent.VolumeDown -> {
                 val target = (currentVolumePercent() - 15).coerceAtLeast(0)
                 setVolumePercent(target)
-                "Volume lowered to $target percent."
             }
             is MusicIntent.VolumeSet -> {
-                val target = intent.percent.coerceIn(0, 100)
-                setVolumePercent(target)
-                "Volume set to $target percent."
+                setVolumePercent(intent.percent.coerceIn(0, 100))
             }
             MusicIntent.Mute -> {
                 setVolumePercent(0)
-                "Audio muted."
             }
         }
+        val s = _snapshot.value
+        return StarkVoice.formatMusicResult(
+            intent = intent,
+            trackTitle = s.title,
+            artist = s.artist,
+            volumePercent = s.volumePercent,
+            target = DeviceTarget.LOCAL,
+            style = style
+        )
     }
 
     private fun dispatchMediaKey(keyCode: Int) {

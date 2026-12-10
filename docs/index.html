@@ -3,173 +3,187 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>EDITH · Personal AirPods, iOS &amp; Android Voice Controller</title>
+  <title>E.D.I.T.H. · Stark Tactical OS (iOS + Android + AirPods)</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div class="hud-scanlines"></div>
   <div id="edgeGlow" class="edge-glow"></div>
 
   <header class="topbar">
     <div class="brand">
       <span class="pulse-dot"></span>
-      <span>EDITH</span>
-      <span class="badge">PERSONAL EDITION</span>
+      <span>STARK INDUSTRIES // E.D.I.T.H. OS</span>
+      <span class="badge">MK-85 PERSONAL</span>
     </div>
     <nav class="nav-links">
-      <a href="#playground">Interactive Lab</a>
-      <a href="#pipeline">Live Pipeline</a>
-      <a href="#airpods-hud">AirPods Gestures</a>
-      <a href="#setup">Run on Phones</a>
+      <a href="#playground">Tactical Cockpit</a>
+      <a href="#pipeline">Diagnostics</a>
+      <a href="#airpods-hud">Arc &amp; AirPods</a>
+      <a href="#setup">Deploy</a>
       <a href="https://github.com/kaushalboii/edith" target="_blank" rel="noopener">GitHub</a>
     </nav>
   </header>
 
   <main>
+    <!-- Tactical Telemetry Ribbon -->
+    <div class="telemetry-bar">
+      <div class="tele-item"><span>OWNER</span><strong>KAUSHAL</strong></div>
+      <div class="tele-item"><span>ARC CORE</span><strong id="teleArc">99.4% ONLINE</strong></div>
+      <div class="tele-item"><span>ACOUSTICS</span><strong id="teleAcoustics">ARMED</strong></div>
+      <div class="tele-item"><span>STARK LINK</span><strong id="teleLink">iOS ↔ AND · SHA-256</strong></div>
+      <div class="tele-item"><span>SHIELD</span><strong id="teleShield">BIOMETRIC + PIN</strong></div>
+    </div>
+
     <section class="hero">
       <div class="hero-copy">
-        <p class="eyebrow">INSPIRED BY EDITH-AIRPODS · iOS + ANDROID + WEB</p>
-        <h1>Control your phones by voice. Hear every action EDITH takes.</h1>
+        <p class="eyebrow">EVEN DEAD, I'M THE HERO · PERSONAL VOICE COMMAND OS</p>
+        <h1>Tony Stark's E.D.I.T.H., built for your iPhone, AirPods &amp; Android.</h1>
         <p class="subtitle">
-          Built personal-use first for <strong>Kaushal</strong>: locked behind Face ID / Biometrics, a personal PIN,
-          and granular capability toggles. Say <strong>"EDITH, pause the song"</strong> and watch real music pause,
-          sync across iPhone ↔ Android via <strong>EDITH Link</strong>, and speak back in your ear.
+          Say <strong>"EDITH, kill the music"</strong> or <strong>"EDITH, pause the song on my Android"</strong>.
+          Protected by biometric clearance, a personal PIN, and live subsystem toggles—speaking back every
+          tactical action into your ear.
         </p>
         <div class="hero-actions">
-          <a class="btn primary" href="#playground">Launch Interactive Simulator</a>
-          <button id="heroDemoBtn" class="btn ghost">▶ Run Guided Voice Demo</button>
-        </div>
-        <div class="hero-metrics">
-          <div><strong>0 ms</strong><span>Local Command Router</span></div>
-          <div><strong>3 Layers</strong><span>Biometric · PIN · Wake Gate</span></div>
-          <div><strong>iOS ↔ Android</strong><span>Signed EDITH Link v1</span></div>
+          <a class="btn primary" href="#playground">Enter Tactical Cockpit</a>
+          <button id="heroDemoBtn" class="btn ghost">▶ Run Stark Flight Check</button>
         </div>
       </div>
 
-      <div id="airpods-hud" class="hero-stage">
-        <div id="heroAura" class="hero-aura"></div>
-        <div id="airpodsTilt" class="airpods-tilt">
-          <img src="images/pair_front.png" alt="AirPods Pro EDITH 3D Stage" class="airpods-img" />
+      <div id="airpods-hud" class="hero-stage hud-card">
+        <div class="arc-reactor-wrap">
+          <div id="heroAura" class="hero-aura"></div>
+          <div class="reactor-ring outer"></div>
+          <div class="reactor-ring inner"></div>
+          <div id="airpodsTilt" class="airpods-tilt">
+            <img src="images/pair_front.png" alt="AirPods Pro Stark HUD Stage" class="airpods-img" />
+          </div>
         </div>
         <div class="stage-controls">
           <button id="stemPressBtn" class="stage-btn">Triple-Press Stem</button>
           <button id="nodBtn" class="stage-btn">Nod (Confirm)</button>
           <button id="shakeBtn" class="stage-btn">Shake (Cancel)</button>
         </div>
-        <p id="gestureStatus" class="gesture-status">Move cursor to tilt AirPods · Tap stem or head gesture</p>
+        <p id="gestureStatus" class="gesture-status">RETICLE ONLINE · MOVE CURSOR TO TRACK · TAP STEM OR HEAD GESTURE</p>
       </div>
     </section>
 
     <section id="playground" class="section">
       <div class="section-head">
-        <h2>Interactive EDITH Playground</h2>
-        <p>Start the real synthesized music player, speak into your mic or click commands, lock/unlock the phone, and flip capability toggles live.</p>
+        <h2>E.D.I.T.H. Tactical Cockpit</h2>
+        <p>Live Web Audio music synthesizer, Stark UI sound effects, voice mic recognition, and dual iOS ↔ Android phone control.</p>
       </div>
 
       <div class="playground-grid">
-        <!-- Left: Voice + Real Music Engine + Controls -->
-        <div class="panel">
+        <!-- Left: Stark Voice + Audio Deck -->
+        <div class="panel hud-card">
           <div class="panel-top">
             <div>
-              <h3>Voice &amp; Audio Engine</h3>
-              <p class="muted-sm">Real Web Audio synth music + browser speech recognition &amp; TTS</p>
+              <h3>VOX &amp; ACOUSTICS CONSOLE</h3>
+              <p class="muted-sm">Real synth audio + browser mic + Stark tactical TTS</p>
             </div>
-            <button id="micBtn" class="mic-pill">🎙 Speak to EDITH</button>
+            <div class="top-controls">
+              <select id="voiceStyleSelect" class="hud-select">
+                <option value="stark">Stark Tactical ("Boss")</option>
+                <option value="concise">Concise Standard</option>
+              </select>
+              <button id="micBtn" class="mic-pill">🎙 VOX MIC</button>
+            </div>
           </div>
 
           <canvas id="waveCanvas" width="600" height="84" class="wave-canvas"></canvas>
 
           <div class="command-bar">
-            <input id="commandInput" type="text" placeholder='Type or speak: "EDITH, pause the song" or "EDITH, next song on my Android"' />
-            <button id="runCommandBtn" class="btn primary">Send</button>
+            <input id="commandInput" type="text" placeholder='Command E.D.I.T.H. (e.g. "EDITH, kill the music" or "EDITH, status report")' />
+            <button id="runCommandBtn" class="btn primary">EXEC</button>
           </div>
 
           <div class="preset-chips">
-            <button class="chip-btn" data-cmd="EDITH, play music">▶ Play Music</button>
-            <button class="chip-btn" data-cmd="EDITH, pause the song">⏸ Pause Song</button>
+            <button class="chip-btn" data-cmd="EDITH, play music">▶ Acoustics Online</button>
+            <button class="chip-btn" data-cmd="EDITH, kill the music">⏸ Kill Music</button>
             <button class="chip-btn" data-cmd="EDITH, next song">⏭ Next Track</button>
             <button class="chip-btn" data-cmd="EDITH, previous song">⏮ Previous</button>
-            <button class="chip-btn" data-cmd="EDITH, what is playing">🎵 What's Playing?</button>
-            <button class="chip-btn" data-cmd="EDITH, set volume to 35">🔉 Volume 35%</button>
-            <button class="chip-btn" data-cmd="EDITH, pause the song on my Android">📱 Pause Android</button>
-            <button class="chip-btn" data-cmd="EDITH, lock yourself">🔒 Lock EDITH</button>
+            <button class="chip-btn" data-cmd="EDITH, set volume to 35">🔉 Gain 35%</button>
+            <button class="chip-btn" data-cmd="EDITH, status report">🛡 Diagnostics</button>
+            <button class="chip-btn" data-cmd="EDITH, pause the song on my Android">📡 Pause Android</button>
+            <button class="chip-btn" data-cmd="EDITH, omega lock">🔒 Omega Lock</button>
           </div>
 
           <div class="reply-banner">
-            <span class="label">EDITH SPEAKS:</span>
-            <span id="edithReply">Tap "▶ Play Music" or speak a command to hear EDITH respond.</span>
+            <span class="label">E.D.I.T.H. //</span>
+            <span id="edithReply">Standing by, Boss. Tap "▶ Acoustics Online" or speak a command.</span>
           </div>
 
           <div class="audio-opts">
             <label class="check-row">
               <input type="checkbox" id="browserVoiceToggle" checked />
-              Speak EDITH replies aloud (Web Speech TTS)
+              Spoken Narration (TTS)
             </label>
             <label class="check-row">
               <input type="checkbox" id="realAudioToggle" checked />
-              Play real synthesized music in browser
+              Live Synth Music
+            </label>
+            <label class="check-row">
+              <input type="checkbox" id="hudSfxToggle" checked />
+              Stark HUD SFX
             </label>
           </div>
 
           <div class="log-box">
             <div class="log-head">
-              <span>Live Activity &amp; EDITH Link Packet Log</span>
-              <button id="clearLogBtn" class="link-clear">Clear</button>
+              <span>MISSION TELEMETRY &amp; PACKET LOG</span>
+              <button id="clearLogBtn" class="link-clear">CLEAR</button>
             </div>
             <ul id="activityLog"></ul>
           </div>
         </div>
 
-        <!-- Right: Interactive Phone Frame (iOS / Android Switcher) -->
+        <!-- Right: Dual-Device Suit Phone Simulator -->
         <div class="phone-shell">
-          <div class="phone-notch">
-            <span class="dynamic-island"></span>
-          </div>
+          <div class="phone-notch"><span class="dynamic-island"></span></div>
 
           <div class="device-switcher">
-            <button class="dev-tab active" data-device="ios">iPhone (Superior Mode)</button>
-            <button class="dev-tab" data-device="android">Android (Companion)</button>
+            <button class="dev-tab active" data-device="ios">NODE 01 · iOS</button>
+            <button class="dev-tab" data-device="android">NODE 02 · ANDROID</button>
           </div>
 
-          <!-- Phone Lock Overlay -->
           <div id="phoneLockOverlay" class="phone-lock hidden">
-            <div class="lock-icon">🔒</div>
-            <div class="lock-eyebrow">EDITH · PERSONAL EDITION</div>
-            <h4>Owner Verification</h4>
-            <p class="muted-sm">Demo PIN: <strong>1947</strong> (or tap Biometrics)</p>
-            <input id="pinInput" type="password" placeholder="Enter PIN (1947)" class="pin-input" />
+            <div class="lock-reactor"></div>
+            <div class="lock-eyebrow">STARK INDUSTRIES // CLEARANCE</div>
+            <h4>Biometric Lock Engaged</h4>
+            <p class="muted-sm">Enter Owner PIN (<strong>1947</strong>) or Scan Biometrics</p>
+            <input id="pinInput" type="password" placeholder="PIN (1947)" class="pin-input" />
             <div class="lock-btns">
-              <button id="unlockPinBtn" class="btn primary full">Unlock with PIN</button>
-              <button id="unlockBioBtn" class="btn ghost full">Face ID / Fingerprint</button>
+              <button id="unlockPinBtn" class="btn primary full">VERIFY PIN</button>
+              <button id="unlockBioBtn" class="btn ghost full">SCAN FACE ID / FINGERPRINT</button>
             </div>
             <p id="lockError" class="lock-err"></p>
           </div>
 
-          <!-- Phone Screen Content -->
           <div id="phoneBody" class="phone-body">
             <div class="phone-status-bar">
-              <span id="phoneOwnerBadge">KAUSHAL · ONLINE</span>
-              <button id="phoneLockNowBtn" class="tiny-lock">Lock</button>
+              <span id="phoneOwnerBadge">BOSS: KAUSHAL // STANDBY</span>
+              <button id="phoneLockNowBtn" class="tiny-lock">OMEGA LOCK</button>
             </div>
 
-            <!-- Phone Sub-Tabs -->
             <div id="phoneTabHome" class="phone-pane active">
               <div class="mini-hero">
                 <div class="mini-reactor" id="miniReactor">
                   <div class="mini-ring"></div>
                   <span id="activeDeviceLabel">iOS</span>
                 </div>
-                <div id="phoneListeningStatus" class="mini-status">Listening · Music-First Active</div>
+                <div id="phoneListeningStatus" class="mini-status">ARC CORE READY</div>
               </div>
 
               <div class="music-widget">
                 <div class="mw-top">
-                  <span class="mw-tag">NOW PLAYING</span>
+                  <span class="mw-tag">ACOUSTICS</span>
                   <span id="mwState" class="mw-state paused">PAUSED</span>
                 </div>
-                <div id="mwTitle" class="mw-title">Starboy (Synthwave)</div>
-                <div id="mwArtist" class="mw-artist">Kaushal's Playlist · EDITH Audio</div>
+                <div id="mwTitle" class="mw-title">Back in Black (Stark Synth)</div>
+                <div id="mwArtist" class="mw-artist">Kaushal's Suit Audio</div>
                 <div class="vol-row">
-                  <span>Vol <strong id="mwVolLabel">65%</strong></span>
+                  <span>Gain <strong id="mwVolLabel">65%</strong></span>
                   <div class="vol-bar"><div id="mwVolFill" style="width:65%"></div></div>
                 </div>
                 <div class="mw-controls">
@@ -181,20 +195,20 @@
             </div>
 
             <div id="phoneTabToggles" class="phone-pane">
-              <div class="pane-title">Capability Toggles</div>
-              <p class="muted-sm">Disable any toggle and test asking EDITH to use it.</p>
+              <div class="pane-title">SUIT SUBSYSTEM MATRIX</div>
+              <p class="muted-sm">Disable any subsystem to test E.D.I.T.H.'s permission lock.</p>
               <div id="simToggles" class="toggle-list"></div>
             </div>
 
             <div id="phoneTabLink" class="phone-pane">
-              <div class="pane-title">EDITH Link (iOS ↔ Android)</div>
+              <div class="pane-title">STARK LINK (iOS ↔ ANDROID)</div>
               <div class="link-pair-card">
-                <div><strong>iPhone</strong> <span id="linkIosPill" class="pill-mini">PAUSED · 65%</span></div>
+                <div><strong>NODE 01 · iPhone</strong> <span id="linkIosPill" class="pill-mini">PAUSED · 65%</span></div>
                 <div class="bridge-line">⇄ _edith-link._tcp :4848 (SHA-256) ⇄</div>
-                <div><strong>Android</strong> <span id="linkAndPill" class="pill-mini">PAUSED · 70%</span></div>
+                <div><strong>NODE 02 · Android</strong> <span id="linkAndPill" class="pill-mini">PAUSED · 70%</span></div>
               </div>
-              <button class="btn primary full" data-cmd="EDITH, pause the song on my Android">Pause Android from iPhone</button>
-              <button class="btn ghost full" data-cmd="EDITH, next song on my Android">Skip Track on Android</button>
+              <button class="btn primary full" data-cmd="EDITH, pause the song on my Android">SUSPEND ANDROID AUDIO</button>
+              <button class="btn ghost full" data-cmd="EDITH, next song on my Android">ADVANCE ANDROID TRACK</button>
               <pre id="packetPreview" class="packet-box">{
   "protocol": "edith-link/v1",
   "action": "music.pause",
@@ -203,9 +217,9 @@
             </div>
 
             <div class="phone-bottom-nav">
-              <button class="pnav active" data-pane="phoneTabHome">EDITH</button>
-              <button class="pnav" data-pane="phoneTabToggles">Toggles</button>
-              <button class="pnav" data-pane="phoneTabLink">Link</button>
+              <button class="pnav active" data-pane="phoneTabHome">HUD</button>
+              <button class="pnav" data-pane="phoneTabToggles">MATRIX</button>
+              <button class="pnav" data-pane="phoneTabLink">LINK</button>
             </div>
           </div>
         </div>
@@ -214,55 +228,54 @@
 
     <section id="pipeline" class="section">
       <div class="section-head">
-        <h2>Interactive Pipeline Explorer</h2>
-        <p>Click any stage below to inspect how EDITH processes your voice command end-to-end across iOS &amp; Android.</p>
+        <h2>Stark Architecture &amp; Diagnostics</h2>
+        <p>Click any subsystem stage to inspect its exact Swift, Kotlin, and security implementation in <code>kaushalboii/edith</code>.</p>
       </div>
 
       <div class="pipeline-steps">
-        <button class="pipe-node active" data-stage="0"><span>01</span> AirPods / Mic</button>
-        <button class="pipe-node" data-stage="1"><span>02</span> Owner Lock Gate</button>
-        <button class="pipe-node" data-stage="2"><span>03</span> Capability Toggles</button>
-        <button class="pipe-node" data-stage="3"><span>04</span> Hybrid Router + Link</button>
-        <button class="pipe-node" data-stage="4"><span>05</span> Spoken Confirmation</button>
+        <button class="pipe-node active" data-stage="0"><span>01</span> VOX &amp; AirPods</button>
+        <button class="pipe-node" data-stage="1"><span>02</span> Biometric Shield</button>
+        <button class="pipe-node" data-stage="2"><span>03</span> Subsystem Matrix</button>
+        <button class="pipe-node" data-stage="3"><span>04</span> Stark Link v1</button>
+        <button class="pipe-node" data-stage="4"><span>05</span> Tactical Voice</button>
       </div>
 
-      <div id="stageInspector" class="stage-inspector"></div>
+      <div id="stageInspector" class="stage-inspector hud-card"></div>
     </section>
 
     <section id="setup" class="section">
       <div class="section-head">
-        <h2>Run on Your iPhone &amp; Android</h2>
-        <p>Full source code lives in <code>kaushalboii/edith</code> with personal secrets kept local &amp; gitignored until open-sourcing.</p>
+        <h2>Deploy to Your Devices</h2>
       </div>
 
       <div class="cards-3">
-        <div class="info-card">
-          <h3>iOS (Like edith-airpods)</h3>
-          <p class="muted-sm">Includes 3D <code>AirPodsPro.usdz</code>, <code>Aura</code>, <code>EdgeGlow</code>, <code>EdithCore</code>, Face ID &amp; Apple Music control.</p>
+        <div class="info-card hud-card">
+          <h3>iOS Suit (AirPods + Arc HUD)</h3>
+          <p class="muted-sm">Rotating <code>ArcReactorView</code>, 3D <code>AirPodsPro.usdz</code>, Face ID, Apple Music &amp; Stark Link.</p>
           <pre><code>cd ios
 xcodegen generate
 swift test --package-path Core</code></pre>
         </div>
-        <div class="info-card">
-          <h3>Android Companion</h3>
-          <p class="muted-sm">Includes <code>BiometricPrompt</code>, <code>MediaSession</code> + <code>AudioManager</code> control, <code>SpeechRecognizer</code> &amp; TTS.</p>
+        <div class="info-card hud-card">
+          <h3>Android Rig</h3>
+          <p class="muted-sm">Compose <code>ArcReactorOrb</code>, <code>BiometricPrompt</code>, system-wide <code>MediaSession</code> &amp; TTS.</p>
           <pre><code>cd android
 gradle testDebugUnitTest
 gradle assembleDebug</code></pre>
         </div>
-        <div class="info-card">
-          <h3>Pair Both Phones</h3>
-          <p class="muted-sm">Enter the same Pairing Secret in the <strong>Link</strong> tab on both phones to control music across devices.</p>
-          <pre><code>"EDITH, pause the song"
-"EDITH, pause on my Android"
-"EDITH, lock yourself"</code></pre>
+        <div class="info-card hud-card">
+          <h3>Stark Voice Commands</h3>
+          <p class="muted-sm">Instant offline routing with zero server dependency.</p>
+          <pre><code>"EDITH, kill the music"
+"EDITH, status report"
+"EDITH, omega lock"</code></pre>
         </div>
       </div>
     </section>
   </main>
 
   <footer class="footer">
-    <p>EDITH Personal Edition · iOS + Android + AirPods · Built for Kaushal</p>
+    <p>STARK INDUSTRIES // E.D.I.T.H. PERSONAL EDITION · iOS + ANDROID + WEB</p>
   </footer>
 
   <script src="app.js"></script>

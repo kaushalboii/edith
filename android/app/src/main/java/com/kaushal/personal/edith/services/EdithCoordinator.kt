@@ -7,6 +7,7 @@ import com.kaushal.personal.edith.core.CommandRouter
 import com.kaushal.personal.edith.core.DeviceTarget
 import com.kaushal.personal.edith.core.MusicIntent
 import com.kaushal.personal.edith.core.RoutedCommand
+import com.kaushal.personal.edith.core.StarkVoice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -158,15 +159,25 @@ class EdithCoordinator(context: Context) {
             RoutedCommand.LockEdith -> {
                 stopEdith()
                 auth.lockNow()
-                say("EDITH is now locked.")
+                say("E.D.I.T.H. biometric lock engaged. Standing by for ${settings.ownerName}.")
+            }
+            RoutedCommand.Diagnostics -> {
+                val report = StarkVoice.diagnosticsReport(
+                    ownerName = settings.ownerName,
+                    capabilities = caps,
+                    peersCount = link.peers.value.size,
+                    style = settings.voiceStyle
+                )
+                append("acted", report)
+                say(report)
             }
             RoutedCommand.SleepEdith -> {
                 _isSleeping.value = true
-                say("Going to sleep. Say EDITH wake up when you need me.")
+                say("Powering down voice loop, Boss. Say EDITH wake up when ready.")
             }
             RoutedCommand.WakeEdith -> {
                 _isSleeping.value = false
-                say("Listening.")
+                say("Systems online, ${settings.ownerName}.")
             }
             is RoutedCommand.Blocked -> {
                 append("security", routed.reason)
@@ -188,7 +199,7 @@ class EdithCoordinator(context: Context) {
             say(res.message)
             return
         }
-        val msg = music.execute(intent)
+        val msg = music.execute(intent, settings.voiceStyle)
         append("acted", msg)
         say(msg)
     }
@@ -226,7 +237,7 @@ class EdithCoordinator(context: Context) {
             else -> return LinkActionResult(false, "Unsupported remote action: $action")
         }
 
-        val msg = music.execute(intent)
+        val msg = music.execute(intent, settings.voiceStyle)
         append("link", "From iPhone -> $msg")
         if (_capabilities.value[CapabilityKey.SPOKEN_NARRATION]) {
             voice.speak(msg, settings.speechRate)

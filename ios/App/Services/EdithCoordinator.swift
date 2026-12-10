@@ -156,13 +156,22 @@ final class EdithCoordinator: ObservableObject {
         case .lockEdith:
             stopEdith()
             auth.lockNow()
-            say("EDITH is now locked.")
+            say("E.D.I.T.H. biometric lock engaged. Standing by for \(settings.ownerName).")
+        case .diagnostics:
+            let report = StarkVoice.diagnosticsReport(
+                ownerName: settings.ownerName,
+                capabilities: settings.capabilities,
+                peersCount: link.peers.count,
+                style: settings.voiceStyle
+            )
+            append(.acted, report)
+            say(report)
         case .sleepEdith:
             isSleeping = true
-            say("Going to sleep. Say EDITH wake up when you need me.")
+            say("Powering down voice loop, Boss. Say EDITH wake up when ready.")
         case .wakeEdith:
             isSleeping = false
-            say("Listening.")
+            say("Systems online, \(settings.ownerName).")
         case .blocked(let reason):
             append(.security, reason)
             say(reason)
@@ -184,7 +193,7 @@ final class EdithCoordinator: ObservableObject {
             return
         }
 
-        let confirmation = music.execute(intent)
+        let confirmation = music.execute(intent, style: settings.voiceStyle)
         append(.acted, confirmation)
         say(confirmation)
     }
@@ -226,7 +235,7 @@ final class EdithCoordinator: ObservableObject {
             return LinkCommandResponse(ok: false, message: "Unsupported remote action: \(action)", playback: nil)
         }
 
-        let msg = music.execute(intent)
+        let msg = music.execute(intent, style: settings.voiceStyle)
         append(.link, "From Android -> \(msg)")
         if settings.capabilities[.spokenNarration] {
             audio.speak(msg, rate: settings.speechRate)

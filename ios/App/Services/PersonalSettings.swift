@@ -19,6 +19,7 @@ final class PersonalSettings: ObservableObject {
     }
 
     @Published var aiProvider: AIProviderChoice { didSet { d.set(aiProvider.rawValue, forKey: "aiProvider") } }
+    @Published var voiceStyle: VoiceStyle { didSet { d.set(voiceStyle.rawValue, forKey: "voiceStyle") } }
     @Published var speechRate: Double { didSet { d.set(speechRate, forKey: "speechRate") } }
     @Published var allowRemoteWhileLocked: Bool { didSet { d.set(allowRemoteWhileLocked, forKey: "allowRemoteWhileLocked") } }
     @Published var manualPeerHost: String { didSet { d.set(manualPeerHost, forKey: "manualPeerHost") } }
@@ -66,6 +67,7 @@ final class PersonalSettings: ObservableObject {
         }
 
         aiProvider = AIProviderChoice(rawValue: d.string(forKey: "aiProvider") ?? "") ?? .localOnly
+        voiceStyle = VoiceStyle(rawValue: d.string(forKey: "voiceStyle") ?? "") ?? .starkTactical
         let savedRate = d.double(forKey: "speechRate")
         speechRate = savedRate > 0 ? savedRate : 0.52
         allowRemoteWhileLocked = d.object(forKey: "allowRemoteWhileLocked") as? Bool ?? false

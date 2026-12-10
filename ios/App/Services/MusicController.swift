@@ -28,53 +28,46 @@ final class MusicController: ObservableObject {
         )
     }
 
-    func execute(_ intent: MusicIntent) -> String {
+    func execute(_ intent: MusicIntent, style: VoiceStyle = .starkTactical) -> String {
         switch intent {
         case .pause:
             player.pause()
             refreshSnapshot()
-            return "Paused the song."
         case .play:
             player.play()
             refreshSnapshot()
-            return "Resuming playback."
         case .next:
             player.skipToNextItem()
             refreshSnapshot()
-            if snapshot.title != "Nothing playing" {
-                return "Skipped to \(snapshot.title)."
-            }
-            return "Skipped to the next track."
         case .previous:
             player.skipToPreviousItem()
             refreshSnapshot()
-            return "Playing the previous track."
         case .nowPlaying:
             refreshSnapshot()
-            if snapshot.title == "Nothing playing" {
-                return "No song metadata is active right now."
-            }
-            return "Currently playing \(snapshot.title) by \(snapshot.artist)."
         case .volumeUp:
             let next = min(100, currentVolumePercent() + 15)
             setSystemVolume(Float(next) / 100.0)
-            refreshSnapshot()
-            return "Volume raised to \(next) percent."
+            snapshot.volumePercent = next
         case .volumeDown:
             let next = max(0, currentVolumePercent() - 15)
             setSystemVolume(Float(next) / 100.0)
-            refreshSnapshot()
-            return "Volume lowered to \(next) percent."
+            snapshot.volumePercent = next
         case .volumeSet(let pct):
             let clamped = min(100, max(0, pct))
             setSystemVolume(Float(clamped) / 100.0)
-            refreshSnapshot()
-            return "Volume set to \(clamped) percent."
+            snapshot.volumePercent = clamped
         case .mute:
             setSystemVolume(0)
-            refreshSnapshot()
-            return "Audio muted."
+            snapshot.volumePercent = 0
         }
+        return StarkVoice.formatMusicResult(
+            intent: intent,
+            trackTitle: snapshot.title,
+            artist: snapshot.artist,
+            volumePercent: snapshot.volumePercent,
+            target: .local,
+            style: style
+        )
     }
 
     private func currentVolumePercent() -> Int {
