@@ -5,20 +5,25 @@ struct DashboardView: View {
     @ObservedObject var coordinator: EdithCoordinator
     @State private var quickCommand = ""
 
+    private var isOn: Bool { coordinator.isActive && !coordinator.isSleeping }
+
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 18) {
-                    headerCard
-                    voiceOrbCard
+                VStack(spacing: 16) {
+                    hero
+                    liveTranscriptCard
                     nowPlayingCard
-                    quickPromptBar
+                    quickPromptCard
                     activityFeedCard
                 }
-                .padding()
+                .padding(.horizontal)
+                .padding(.bottom, 24)
             }
-            .background(Color.black.ignoresSafeArea())
+            .scrollIndicators(.hidden)
+            .background(Backdrop())
             .navigationTitle("EDITH")
+            .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -27,68 +32,89 @@ struct DashboardView: View {
                     } label: {
                         Label("Lock", systemImage: "lock.fill")
                     }
-                    .tint(.cyan)
+                    .tint(.white)
                 }
             }
         }
     }
 
-    private var headerCard: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("PERSONAL EDITION · \(coordinator.settings.ownerName.uppercased())")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.cyan)
-                Text(coordinator.isActive
-                     ? (coordinator.isSleeping ? "Sleeping (say 'EDITH wake up')" : "Listening · Music-First Active")
-                     : "Standby · Tap Orb to Activate")
-                    .font(.subheadline)
-                    .foregroundStyle(.white.opacity(0.8))
+    private var hero: some View {
+        VStack(spacing: 16) {
+            ZStack {
+                Aura(on: isOn, level: Double(coordinator.listener.level))
+                    .frame(width: 320, height: 320)
+                AirPodsView(model: AirPodsStage.shared.scene)
+                    .frame(height: 260)
+                    .scaleEffect(isOn ? 1 : 0.92)
+                    .opacity(isOn ? 1 : 0.78)
             }
-            Spacer()
-            Circle()
-                .fill(coordinator.isActive ? Color.green : Color.gray)
-                .frame(width: 10, height: 10)
-        }
-        .padding(14)
-        .background(Color.white.opacity(0.06))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-    }
+            .frame(maxWidth: .infinity)
+            .frame(height: 270)
+            .onAppear { AirPodsStage.shared.scene.setActive(isOn) }
+            .onChange(of: coordinator.isActive) { AirPodsStage.shared.scene.setActive(isOn) }
+            .onChange(of: coordinator.isSleeping) { AirPodsStage.shared.scene.setActive(isOn) }
 
-    private var voiceOrbCard: some View {
-        VStack(spacing: 14) {
+            VStack(spacing: 6) {
+                HStack(spacing: 10) {
+                    if isOn {
+                        VoiceBars(level: Double(coordinator.listener.level))
+                    }
+                    Text(statusTitle)
+                        .font(.title2.weight(.semibold))
+                }
+                Text(statusHint)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+
             Button {
                 coordinator.toggleListening()
             } label: {
-                ZStack {
-                    Circle()
-                        .fill(coordinator.isActive ? Color.cyan.opacity(0.24) : Color.white.opacity(0.08))
-                        .frame(width: 124, height: 124)
-                    Circle()
-                        .stroke(coordinator.isActive ? Color.cyan : Color.white.opacity(0.25), lineWidth: 2)
-                        .frame(width: 124, height: 124)
-                    Image(systemName: coordinator.isActive ? "waveform.circle.fill" : "mic.fill")
-                        .font(.system(size: 46))
-                        .foregroundStyle(coordinator.isActive ? .cyan : .white)
+                Label(
+                    coordinator.isActive ? "Turn Off" : "Start EDITH",
+                    systemImage: "power"
+                )
+                .font(.headline)
+                .foregroundStyle(coordinator.isActive ? Color.white : Color.black)
+                .padding(.horizontal, 28)
+                .padding(.vertical, 14)
+                .background {
+                    Capsule().fill(coordinator.isActive ? Theme.cardRaised : Color.white)
                 }
             }
-
-            if !coordinator.listener.partialText.isEmpty {
-                Text("Heard: \"\(coordinator.listener.partialText)\"")
-                    .font(.footnote)
-                    .foregroundStyle(.cyan)
-            }
-
-            Text(coordinator.lastReply)
-                .font(.callout.weight(.medium))
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal)
+            .sensoryFeedback(.impact(weight: .medium), trigger: coordinator.isActive)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 20)
-        .background(Color.white.opacity(0.05))
-        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .animation(Theme.spring, value: coordinator.isActive)
+    }
+
+    private var statusTitle: String {
+        if !coordinator.isActive { return "Superior Mode off" }
+        if coordinator.isSleeping { return "Asleep" }
+        return "Online · \(coordinator.settings.ownerName)"
+    }
+
+    private var statusHint: String {
+        if !coordinator.isActive { return "Tap Start to bring EDITH online for \(coordinator.settings.ownerName)" }
+        if coordinator.isSleeping { return "Say \"EDITH, wake up\" or tap the power button" }
+        return coordinator.lastReply
+    }
+
+    private var liveTranscriptCard: some View {
+        Group {
+            if !coordinator.listener.partialText.isEmpty {
+                HStack(spacing: 10) {
+                    VoiceBars(level: Double(coordinator.listener.level))
+                    Text("\"\(coordinator.listener.partialText)\"")
+                        .font(.subheadline)
+                        .foregroundStyle(.white)
+                    Spacer()
+                }
+                .padding(16)
+                .surface(cornerRadius: 20, tint: Theme.cyan)
+            }
+        }
     }
 
     private var nowPlayingCard: some View {
@@ -96,37 +122,38 @@ struct DashboardView: View {
             HStack {
                 Label("Music Control", systemImage: "music.note")
                     .font(.headline)
-                    .foregroundStyle(.white)
                 Spacer()
-                Text(coordinator.settings.capabilities[.musicControl] ? "ENABLED" : "TOGGLED OFF")
+                Text(coordinator.settings.capabilities[.musicControl] ? "ACTIVE" : "TOGGLED OFF")
                     .font(.caption2.weight(.bold))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
-                    .background(coordinator.settings.capabilities[.musicControl] ? Color.green.opacity(0.2) : Color.red.opacity(0.2))
-                    .foregroundStyle(coordinator.settings.capabilities[.musicControl] ? .green : .red)
-                    .clipShape(Capsule())
+                    .background(
+                        (coordinator.settings.capabilities[.musicControl] ? Theme.green : Theme.red).opacity(0.2),
+                        in: Capsule()
+                    )
+                    .foregroundStyle(coordinator.settings.capabilities[.musicControl] ? Theme.green : Theme.red)
             }
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(coordinator.music.snapshot.title)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white)
-                Text(coordinator.music.snapshot.artist)
+                Text("\(coordinator.music.snapshot.artist) · Vol \(coordinator.music.snapshot.volumePercent)%")
                     .font(.caption)
-                    .foregroundStyle(.white.opacity(0.65))
+                    .foregroundStyle(.secondary)
             }
 
-            HStack(spacing: 14) {
+            HStack(spacing: 10) {
                 controlButton("backward.fill", command: "previous song")
-                controlButton(coordinator.music.snapshot.isPlaying ? "pause.fill" : "play.fill",
-                              command: coordinator.music.snapshot.isPlaying ? "pause the song" : "play music")
+                controlButton(
+                    coordinator.music.snapshot.isPlaying ? "pause.fill" : "play.fill",
+                    command: coordinator.music.snapshot.isPlaying ? "pause the song" : "play music"
+                )
                 controlButton("forward.fill", command: "next song")
                 controlButton("speaker.wave.2.fill", command: "what is playing")
             }
         }
-        .padding(16)
-        .background(Color.white.opacity(0.06))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .padding(18)
+        .surface(cornerRadius: 24)
     }
 
     private func controlButton(_ systemImage: String, command: String) -> some View {
@@ -137,39 +164,34 @@ struct DashboardView: View {
                 .font(.title3)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 10)
-                .background(Color.white.opacity(0.08))
-                .foregroundStyle(.cyan)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .background(Theme.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
     }
 
-    private var quickPromptBar: some View {
+    private var quickPromptCard: some View {
         HStack {
-            TextField("Type command (e.g. pause the song)", text: $quickCommand)
+            TextField("Ask EDITH (e.g. pause the song)", text: $quickCommand)
                 .textFieldStyle(.plain)
-                .foregroundStyle(.white)
             Button("Run") {
                 let text = quickCommand
                 quickCommand = ""
                 Task { await coordinator.submitManualCommand(text) }
             }
             .buttonStyle(.borderedProminent)
-            .tint(.cyan)
+            .tint(Theme.blue)
         }
-        .padding(12)
-        .background(Color.white.opacity(0.06))
-        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .padding(14)
+        .surface(cornerRadius: 18)
     }
 
     private var activityFeedCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Action & Voice Log")
                 .font(.headline)
-                .foregroundStyle(.white)
             if coordinator.activity.isEmpty {
-                Text("Try saying: \"EDITH, pause the song\" or \"EDITH, next song\".")
+                Text("Try saying: \"EDITH, pause the song\" or \"EDITH, next song on my Android\".")
                     .font(.caption)
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(.secondary)
             } else {
                 ForEach(coordinator.activity.prefix(12)) { item in
                     HStack(alignment: .top, spacing: 8) {
@@ -185,19 +207,19 @@ struct DashboardView: View {
                 }
             }
         }
-        .padding(16)
-        .background(Color.white.opacity(0.06))
-        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(18)
+        .surface(cornerRadius: 24)
     }
 
     private func color(for kind: ActivityEntry.Kind) -> Color {
         switch kind {
-        case .heard: return .blue
-        case .acted: return .green
-        case .spoken: return .cyan
-        case .security: return .orange
-        case .link: return .purple
-        case .error: return .red
+        case .heard: return Theme.blue
+        case .acted: return Theme.green
+        case .spoken: return Theme.cyan
+        case .security: return Theme.orange
+        case .link: return Theme.purple
+        case .error: return Theme.red
         }
     }
 }

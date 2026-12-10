@@ -8,6 +8,7 @@ final class VoiceListener: ObservableObject {
     @Published private(set) var isRunning = false
     @Published private(set) var partialText = ""
     @Published private(set) var status = "Off"
+    @Published private(set) var level: Float = 0
 
     var onSegment: ((String) -> Void)?
     var onProblem: ((String) -> Void)?
@@ -96,6 +97,16 @@ final class VoiceListener: ObservableObject {
         input.removeTap(onBus: 0)
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
             guard let self, !self.suppressed else { return }
+            if let data = buffer.floatChannelData?[0] {
+                let count = Int(buffer.frameLength)
+                var sum: Float = 0
+                for i in 0..<count {
+                    let s = data[i]
+                    sum += s * s
+                }
+                let rms = count > 0 ? sqrt(sum / Float(count)) : 0
+                DispatchQueue.main.async { self.level = min(1, rms * 6) }
+            }
             self.lock.lock()
             let req = self.request
             self.lock.unlock()

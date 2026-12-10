@@ -31,6 +31,10 @@ targets:
     platform: iOS
     sources:
       - path: App
+        excludes:
+          - "Models"
+      - path: App/Models
+        buildPhase: resources
     dependencies:
       - package: EdithCore
     info:
@@ -39,11 +43,11 @@ targets:
         CFBundleDisplayName: EDITH
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        NSMicrophoneUsageDescription: "EDITH listens to your voice commands to control your phone and speak confirmations."
+        NSMicrophoneUsageDescription: "EDITH listens through your AirPods or phone mic to control your phone and speak confirmations."
         NSSpeechRecognitionUsageDescription: "EDITH converts your voice into commands on-device."
         NSAppleMusicUsageDescription: "EDITH plays, pauses, skips, and reads currently playing music when you ask."
         NSFaceIDUsageDescription: "EDITH uses Face ID to restrict activation to your personal use."
-        NSMotionUsageDescription: "EDITH reads AirPods head motion for nod-to-confirm and shake-to-cancel."
+        NSMotionUsageDescription: "EDITH reads AirPods head motion for live 3D tracking, nod-to-confirm, and shake-to-cancel."
         NSLocalNetworkUsageDescription: "EDITH connects to your linked Android phone over local Wi-Fi via EDITH Link."
         NSBonjourServices:
           - "_edith-link._tcp"
@@ -59,4 +63,5 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.kaushal.personal.edith
         PRODUCT_NAME: EDITH
         TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: "NO"

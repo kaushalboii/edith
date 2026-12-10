@@ -2,13 +2,16 @@ import CoreMotion
 import EdithCore
 import Foundation
 
-/// Reads AirPods Pro / Max head motion for nod-to-confirm and shake-to-cancel.
+typealias HeadMotion = HeadMotionService
+
+/// Reads AirPods Pro / Max head motion for live 3D tracking, nod-to-confirm, and shake-to-cancel.
 @MainActor
 final class HeadMotionService: ObservableObject {
     @Published private(set) var isRunning = false
     @Published private(set) var lastGestureLabel = "Idle"
 
     var onGesture: ((HeadGesture) -> Void)?
+    var onAttitude: ((CMAttitude) -> Void)?
 
     private let manager = CMHeadphoneMotionManager()
     private let detector = GestureDetector()
@@ -24,6 +27,8 @@ final class HeadMotionService: ObservableObject {
         baselineYaw = nil
         manager.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
             guard let self, let motion else { return }
+            self.onAttitude?(motion.attitude)
+
             let pitch = motion.attitude.pitch
             let yaw = motion.attitude.yaw
             if self.baselinePitch == nil {
@@ -33,7 +38,6 @@ final class HeadMotionService: ObservableObject {
             }
             let dp = pitch - (self.baselinePitch ?? pitch)
             let dy = yaw - (self.baselineYaw ?? yaw)
-            // Smoothly recenter baseline so natural posture shifts don't trigger false gestures
             self.baselinePitch = (self.baselinePitch ?? pitch) * 0.94 + pitch * 0.06
             self.baselineYaw = (self.baselineYaw ?? yaw) * 0.94 + yaw * 0.06
 
