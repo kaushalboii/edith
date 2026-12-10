@@ -13,6 +13,8 @@ const state = {
   siriWindowUntil: 0,
   siriTimer: null,
   speakSafetyTimer: null,
+  speechLang: detectDefaultLang(),
+  micLevel: 0,
   selectedVoiceURI: "auto",
   extConnected: false,
   tabs: [],
@@ -30,6 +32,15 @@ const CAP_META = [
   { key: "tabControl", label: "All Chrome Tabs (Switch / Mute / Open / Close)" },
   { key: "ownerLock", label: "Personal Passcode Lock" }
 ];
+
+function detectDefaultLang() {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    if (tz.includes("Kolkata") || tz.includes("Calcutta")) return "en-IN";
+  } catch {}
+  if (navigator.language === "en-IN" || navigator.language === "en-GB") return navigator.language;
+  return "en-US";
+}
 
 function loadCapabilities() {
   const defaults = {
@@ -250,19 +261,64 @@ function speak(text, chimeKind = "ok", onComplete = null) {
   }
 }
 
-// --- Siri-Style SpeechRecognition ---
+// --- Siri-Style SpeechRecognition + Real Mic Level Meter ---
 const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recognition = null;
+let recGeneration = 0;
+let restartTimer = null;
+let micMeterStarted = false;
 
-function pauseMicForSpeech() {
-  if (recognition && state.isListening) {
-    try { recognition.abort(); } catch {}
+async function ensureMicAccess() {
+  if (micMeterStarted) return true;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return true;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    micMeterStarted = true;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+      const src = audioCtx.createMediaStreamSource(stream);
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      src.connect(analyser);
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      const sampleLoop = () => {
+        analyser.getByteTimeDomainData(data);
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) {
+          const v = (data[i] - 128) / 128;
+          sum += v * v;
+        }
+        state.micLevel = Math.min(1, Math.sqrt(sum / data.length) * 5);
+        requestAnimationFrame(sampleLoop);
+      };
+      requestAnimationFrame(sampleLoop);
+    }
+    return true;
+  } catch (err) {
+    state.alwaysListening = false;
+    document.getElementById("liveTranscript").textContent = "Microphone blocked. Allow mic permission in Chrome.";
+    addLog("ERROR", `Mic permission error: ${err && err.message ? err.message : "denied"}`);
+    renderUI();
+    return false;
   }
 }
 
+function pauseMicForSpeech() {
+  clearTimeout(restartTimer);
+  recGeneration += 1;
+  if (recognition) {
+    try { recognition.abort(); } catch {}
+    recognition = null;
+  }
+  state.isListening = false;
+}
+
 function resumeMicAfterSpeech() {
+  clearTimeout(restartTimer);
   if (state.alwaysListening && !state.isSpeaking && !state.locked) {
-    setTimeout(startRecognition, 220);
+    restartTimer = setTimeout(startRecognition, 220);
   }
 }
 
@@ -271,59 +327,80 @@ function startRecognition() {
     speak("Voice recognition requires Chrome, Edge, or Safari. You can type commands below.");
     return;
   }
-  if (state.isSpeaking || state.locked || state.isListening) return;
+  if (state.isSpeaking || state.locked || state.isListening || !state.alwaysListening) return;
 
-  if (!recognition) {
-    recognition = new SpeechRec();
-    recognition.lang = "en-US";
-    recognition.interimResults = true;
-    recognition.continuous = false;
+  clearTimeout(restartTimer);
+  recGeneration += 1;
+  const myGen = recGeneration;
 
-    recognition.onstart = () => {
-      state.isListening = true;
-      renderUI();
-    };
+  const rec = new SpeechRec();
+  rec.lang = state.speechLang || "en-IN";
+  rec.interimResults = true;
+  rec.continuous = false;
+  recognition = rec;
 
-    recognition.onresult = (event) => {
-      if (state.isSpeaking) return;
-      let interim = "";
-      let finalText = "";
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const txt = event.results[i][0].transcript;
-        if (event.results[i].isFinal) finalText += txt;
-        else interim += txt;
-      }
-      if (interim) {
-        document.getElementById("liveTranscript").textContent = `"${interim.trim()}..."`;
-      }
-      if (finalText.trim()) {
-        document.getElementById("liveTranscript").textContent = `"${finalText.trim()}"`;
-        handleCommand(finalText.trim());
-      }
-    };
+  rec.onstart = () => {
+    if (myGen !== recGeneration) return;
+    state.isListening = true;
+    renderUI();
+  };
 
-    recognition.onerror = (event) => {
-      state.isListening = false;
-      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-        state.alwaysListening = false;
-        document.getElementById("liveTranscript").textContent = "Microphone permission blocked in Chrome.";
-        addLog("ERROR", "Allow microphone access in Chrome's address bar lock icon.");
-      }
-      renderUI();
-    };
+  rec.onresult = (event) => {
+    if (myGen !== recGeneration || state.isSpeaking) return;
+    let interim = "";
+    let finalText = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const txt = event.results[i][0].transcript;
+      if (event.results[i].isFinal) finalText += txt;
+      else interim += txt;
+    }
+    if (interim.trim()) {
+      document.getElementById("liveTranscript").textContent = `"${interim.trim()}..."`;
+    }
+    if (finalText.trim()) {
+      document.getElementById("liveTranscript").textContent = `"${finalText.trim()}"`;
+      handleCommand(finalText.trim());
+    }
+  };
 
-    recognition.onend = () => {
-      state.isListening = false;
-      renderUI();
-      if (state.alwaysListening && !state.isSpeaking && !state.locked) {
-        setTimeout(startRecognition, 260);
-      }
-    };
-  }
+  rec.onerror = (event) => {
+    if (myGen !== recGeneration) return;
+    state.isListening = false;
+    const err = event && event.error ? event.error : "unknown";
+    if (err === "not-allowed" || err === "service-not-allowed") {
+      state.alwaysListening = false;
+      document.getElementById("liveTranscript").textContent = "Microphone permission blocked in Chrome.";
+      addLog("ERROR", "Allow microphone access in Chrome's address bar lock icon.");
+    } else if (err === "audio-capture") {
+      state.alwaysListening = false;
+      document.getElementById("liveTranscript").textContent = "No microphone detected by Chrome.";
+      addLog("ERROR", "Check macOS System Settings > Privacy & Security > Microphone > Chrome.");
+    } else if (err !== "no-speech" && err !== "aborted") {
+      addLog("MIC", `Speech recognition retry (${err})`);
+    }
+    renderUI();
+  };
+
+  rec.onend = () => {
+    if (myGen !== recGeneration) return;
+    state.isListening = false;
+    recognition = null;
+    renderUI();
+    if (state.alwaysListening && !state.isSpeaking && !state.locked) {
+      restartTimer = setTimeout(startRecognition, 220);
+    }
+  };
 
   try {
-    recognition.start();
-  } catch {}
+    rec.start();
+  } catch (err) {
+    state.isListening = false;
+    recognition = null;
+    addLog("MIC", `Start retry: ${err && err.message ? err.message : "busy"}`);
+    if (state.alwaysListening && !state.isSpeaking) {
+      restartTimer = setTimeout(startRecognition, 450);
+    }
+  }
 }
 
 // --- Command Execution ---
@@ -348,13 +425,14 @@ async function handleCommand(raw) {
     return;
   }
 
-  // Match optional greeting + EDITH wake aliases
-  const wakeRe = /^(?:(?:hey|hi|ok|okay|yo)\s+)?(?:edith|edit|editha|eddie|adith|e\s*d\s*i\s*t\s*h)\b[,\s]*/i;
+  // Match optional greeting + loose EDITH wake aliases from speech-to-text
+  const wakeRe = /^(?:(?:hey|hi|ok|okay|yo|a|the)\s+)?(?:edith|edit|editha|eddie|edie|adith|adit|aditi|idith|edeth|edis|edet|edith's|add it|head it|he did|hey did|e\s*d\s*i\s*t\s*h)\b[,\s]*/i;
   const hasWake = wakeRe.test(lower);
   const inWindow = Date.now() < state.siriWindowUntil;
 
   if (state.capabilities.wakePhraseGate && !hasWake && !inWindow) {
-    addLog("GATE", "Ignored (say \"Hey EDITH\" first).");
+    document.getElementById("liveTranscript").textContent = `Heard "${text}" — say "Hey EDITH" first (or turn off Siri Wake Gate in Permissions).`;
+    addLog("GATE", `Ignored "${text}" (say "Hey EDITH" first).`);
     return;
   }
 
@@ -722,7 +800,8 @@ function animateWave() {
   const h = canvas.height;
   ctx2d.clearRect(0, 0, w, h);
   const active = state.isListening || state.isSpeaking || Date.now() < state.siriWindowUntil || state.activeMediaPlaying;
-  energy += ((active ? 0.78 : 0.14) - energy) * 0.08;
+  const target = state.micLevel > 0.05 ? Math.max(0.25, state.micLevel) : (active ? 0.65 : 0.14);
+  energy += (target - energy) * 0.14;
   phase += 0.09;
   ctx2d.strokeStyle = "#38bdf8";
   ctx2d.lineWidth = 2;
@@ -739,13 +818,27 @@ function animateWave() {
 requestAnimationFrame(animateWave);
 
 // --- Event Wiring ---
-document.getElementById("micBtn").addEventListener("click", () => {
+const langSelect = document.getElementById("langSelect");
+langSelect.value = state.speechLang;
+langSelect.addEventListener("change", (e) => {
+  state.speechLang = e.target.value;
+  if (state.alwaysListening) {
+    pauseMicForSpeech();
+    resumeMicAfterSpeech();
+  }
+  addLog("MIC", `Speech recognition language set to ${state.speechLang}`);
+});
+
+document.getElementById("micBtn").addEventListener("click", async () => {
   state.alwaysListening = !state.alwaysListening;
   if (state.alwaysListening) {
-    playChime("wake");
-    startRecognition();
-  } else if (recognition) {
-    try { recognition.abort(); } catch {}
+    const ok = await ensureMicAccess();
+    if (!ok) return;
+    openSiriWindow();
+    speak(`Yes, ${state.ownerName}? I'm listening.`, "wake");
+  } else {
+    state.siriWindowUntil = 0;
+    pauseMicForSpeech();
   }
   renderUI();
 });
