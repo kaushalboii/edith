@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>E.D.I.T.H. · Stark Glasses Voice OS (iOS + Android + Web)</title>
+  <title>E.D.I.T.H. · Web &amp; Chrome All-Tabs Voice OS</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body data-theme="cyan">
@@ -21,8 +21,8 @@
 
     <div class="ar-hud-top">
       <div>
-        <div class="ar-badge">E.D.I.T.H. TACTICAL GLASSES // LIVE HUD</div>
-        <div id="arStatusLine" class="ar-sub">ACOUSTICS STANDBY · SAY "EDITH..."</div>
+        <div class="ar-badge">E.D.I.T.H. TACTICAL GLASSES // WEB + CHROME HUD</div>
+        <div id="arStatusLine" class="ar-sub">SAY "HEY EDITH" TO ACTIVATE</div>
       </div>
       <div class="ar-top-btns">
         <button id="arCamBtn" class="stage-btn">📷 Toggle Camera AR</button>
@@ -31,17 +31,17 @@
     </div>
 
     <div class="ar-hotspots">
-      <button class="ar-node" data-label="ACOUSTICS // PLAY OR PAUSE" data-cmd-toggle="music">
-        <strong>ACOUSTICS</strong>
+      <button class="ar-node" data-label="CHROME MEDIA // PLAY OR PAUSE" data-cmd-toggle="music">
+        <strong>CHROME MEDIA</strong>
         <span id="arMusicState">PAUSED</span>
       </button>
       <button class="ar-node" data-label="ADVANCE TRACK" data-cmd="EDITH, next song">
         <strong>NEXT TRACK</strong>
         <span>SKIP ▶▶</span>
       </button>
-      <button class="ar-node" data-label="STARK LINK // ANDROID" data-cmd="EDITH, pause the song on my Android">
-        <strong>STARK LINK</strong>
-        <span>PAUSE ANDROID</span>
+      <button class="ar-node" data-label="SCAN OPEN CHROME TABS" data-cmd="EDITH, list tabs">
+        <strong>CHROME TABS</strong>
+        <span id="arTabCount">0 TABS</span>
       </button>
       <button class="ar-node" data-label="SYSTEM DIAGNOSTICS" data-cmd="EDITH, status report">
         <strong>DIAGNOSTICS</strong>
@@ -50,10 +50,10 @@
     </div>
 
     <div class="ar-bottom">
-      <div id="arReplyBox" class="ar-reply">"Hello, Boss. E.D.I.T.H. tactical glasses online."</div>
+      <div id="arReplyBox" class="ar-reply">"Hello, Kaushal. E.D.I.T.H. glasses online. I'm listening."</div>
       <div class="ar-controls">
         <button id="arVoiceTestBtn" class="btn primary">🎙 Test E.D.I.T.H. Voice</button>
-        <button id="arMicBtn" class="mic-pill">🎙 Speak Now</button>
+        <button id="arMicBtn" class="mic-pill">🎙 Hey EDITH (Mic)</button>
       </div>
     </div>
   </div>
@@ -61,13 +61,13 @@
   <header class="topbar">
     <div class="brand">
       <span class="pulse-dot"></span>
-      <span>STARK INDUSTRIES // E.D.I.T.H. OS</span>
-      <span class="badge">MK-85 PERSONAL</span>
+      <span>STARK INDUSTRIES // E.D.I.T.H. WEB OS</span>
+      <span class="badge">CHROME ALL-TABS</span>
     </div>
     <nav class="nav-links">
       <button id="openGlassesBtn" class="glasses-launch">🕶 Put On E.D.I.T.H. Glasses</button>
       <a href="#playground">Cockpit</a>
-      <a href="#pipeline">Diagnostics</a>
+      <a href="#extension-guide">Chrome Setup</a>
       <a href="https://github.com/kaushalboii/edith" target="_blank" rel="noopener">GitHub</a>
     </nav>
   </header>
@@ -76,7 +76,7 @@
     <div class="telemetry-bar">
       <div class="tele-item"><span>OWNER</span><strong>KAUSHAL</strong></div>
       <div class="tele-item"><span>GLASSES VOICE</span><strong id="teleVoice">AUTO FEMALE AI</strong></div>
-      <div class="tele-item"><span>MEDIA TARGET</span><strong id="teleMediaTarget">IN-BROWSER SYNTH</strong></div>
+      <div class="tele-item"><span>CHROME BRIDGE</span><strong id="teleMediaTarget">CHECKING...</strong></div>
       <div class="tele-item"><span>SIRI WINDOW</span><strong id="teleSiriState">WAKE WORD READY</strong></div>
       <div class="tele-item"><span>HUD THEME</span>
         <select id="themeSelect" class="tele-select">
@@ -89,16 +89,16 @@
 
     <section class="hero">
       <div class="hero-copy">
-        <p class="eyebrow">EVEN DEAD, I'M THE HERO · REAL E.D.I.T.H. GLASSES VOICE</p>
-        <h1>Put on E.D.I.T.H. Control your phones. Hear her real voice.</h1>
+        <p class="eyebrow">WEB + CHROME ALL-TABS EDITION · PERSONAL USE FOR KAUSHAL</p>
+        <h1>Say "Hey EDITH". She answers by name and controls every Chrome tab.</h1>
         <p class="subtitle">
-          Say <strong>"EDITH, kill the music"</strong> or <strong>"EDITH, pause the song on my Android"</strong>.
-          Auto-selects the sharpest female neural voice, plays the Stark glasses earpiece chirp, controls real
-          music playback, and locks exclusively to <strong>Kaushal</strong>.
+          Works like Siri: say <strong>"Hey EDITH"</strong> → she replies <em>"Yes, Kaushal? I'm listening."</em> →
+          say <strong>"play music"</strong>, <strong>"pause the song"</strong>, <strong>"switch to YouTube"</strong>,
+          or <strong>"mute tab"</strong> across any open Chrome tab (YouTube, Spotify Web, SoundCloud, GitHub, Gmail).
         </p>
         <div class="hero-actions">
-          <button id="activateGlassesVoiceBtn" class="btn primary">🕶 Activate Glasses &amp; Hear E.D.I.T.H.</button>
-          <button id="heroDemoBtn" class="btn ghost">▶ Run Stark Flight Check</button>
+          <button id="startSiriBtn" class="btn primary">🎙 Start Siri Mode ("Hey EDITH")</button>
+          <button id="openGlassesHeroBtn" class="btn ghost">🕶 Put On E.D.I.T.H. Glasses</button>
         </div>
       </div>
 
@@ -108,50 +108,51 @@
           <div class="reactor-ring outer"></div>
           <div class="reactor-ring inner"></div>
           <div id="airpodsTilt" class="airpods-tilt">
-            <img src="images/pair_front.png" alt="AirPods Pro Stark HUD Stage" class="airpods-img" />
+            <img src="images/pair_front.png" alt="E.D.I.T.H. Stage" class="airpods-img" />
           </div>
         </div>
         <div class="stage-controls">
-          <button id="stemPressBtn" class="stage-btn">Triple-Press Stem</button>
-          <button id="nodBtn" class="stage-btn">Nod (Confirm)</button>
-          <button id="shakeBtn" class="stage-btn">Shake (Cancel)</button>
+          <button id="stemPressBtn" class="stage-btn">Play / Pause Media</button>
+          <button id="nodBtn" class="stage-btn">Next Track</button>
+          <button id="shakeBtn" class="stage-btn">List Open Tabs</button>
         </div>
-        <p id="gestureStatus" class="gesture-status">RETICLE ONLINE · MOVE CURSOR TO TRACK · TAP STEM OR HEAD GESTURE</p>
+        <p id="gestureStatus" class="gesture-status">ARC CORE STANDBY · CLICK "START SIRI MODE" TO TALK</p>
       </div>
     </section>
 
     <section id="playground" class="section">
       <div class="section-head">
-        <h2>E.D.I.T.H. Tactical Cockpit</h2>
-        <p>Pick E.D.I.T.H.'s glasses voice, turn on Continuous VOX hands-free listening, control live synth music, and inspect iOS ↔ Android Stark Link.</p>
+        <h2>E.D.I.T.H. Web &amp; Chrome Cockpit</h2>
+        <p>Talk naturally like Siri, control real YouTube/Spotify/media in any open Chrome tab, switch or mute tabs, and manage your personal permission toggles.</p>
       </div>
 
-      <div class="playground-grid">
+      <div class="playground-grid wide-right">
+        <!-- Left: Siri Voice & Console -->
         <div class="panel hud-card">
           <div class="panel-top">
             <div>
-              <h3>VOX &amp; E.D.I.T.H. GLASSES VOICE</h3>
-              <p class="muted-sm">Auto-picks female neural voice + earpiece chirp + live synth music</p>
+              <h3>VOX &amp; SIRI LISTENING ENGINE</h3>
+              <p class="muted-sm">Say "Hey EDITH", wait for "Yes, Kaushal?", then speak any command</p>
             </div>
             <div class="top-controls">
-              <button id="micBtn" class="mic-pill">🎙 VOX MIC</button>
-              <button id="continuousMicBtn" class="stage-btn">🔁 Hands-Free VOX: OFF</button>
+              <button id="micBtn" class="mic-pill">🎙 Hey EDITH (Mic)</button>
+              <button id="continuousMicBtn" class="stage-btn">🔁 Always Listen: OFF</button>
             </div>
           </div>
 
           <div class="voice-config-row">
             <select id="voiceSelect" class="hud-select" title="E.D.I.T.H. Voice"></select>
             <select id="voiceStyleSelect" class="hud-select">
-              <option value="stark">Stark Tactical ("Boss")</option>
+              <option value="stark">Stark Tactical ("Kaushal")</option>
               <option value="concise">Concise Standard</option>
             </select>
-            <button id="testVoiceBtn" class="stage-btn">🔊 Test Glasses Voice</button>
+            <button id="testVoiceBtn" class="stage-btn">🔊 Test Voice</button>
           </div>
 
-          <canvas id="waveCanvas" width="600" height="84" class="wave-canvas"></canvas>
+          <canvas id="waveCanvas" width="600" height="80" class="wave-canvas"></canvas>
 
           <div class="command-bar">
-            <input id="commandInput" type="text" placeholder='Command E.D.I.T.H. (e.g. "EDITH, kill the music" or "EDITH, status report")' />
+            <input id="commandInput" type="text" placeholder='Try: "Hey EDITH" then "play music", or "switch to youtube", "open github"' />
             <button id="runCommandBtn" class="btn primary">EXEC</button>
           </div>
 
@@ -160,142 +161,138 @@
             <button class="chip-btn" data-cmd="play music">▶ Play Music</button>
             <button class="chip-btn" data-cmd="pause the song">⏸ Pause Song</button>
             <button class="chip-btn" data-cmd="next song">⏭ Next Track</button>
-            <button class="chip-btn" data-cmd="previous song">⏮ Previous</button>
-            <button class="chip-btn" data-cmd="set volume to 35">🔉 Gain 35%</button>
+            <button class="chip-btn" data-cmd="list tabs">🗂 List Tabs</button>
+            <button class="chip-btn" data-cmd="switch to youtube">🔀 Switch YouTube</button>
+            <button class="chip-btn" data-cmd="mute tab">🔇 Mute Tab</button>
             <button class="chip-btn" data-cmd="EDITH, status report">🛡 Diagnostics</button>
-            <button class="chip-btn" data-cmd="EDITH, pause the song on my Android">📡 Pause Android</button>
-            <button class="chip-btn" data-cmd="EDITH, omega lock">🔒 Omega Lock</button>
+            <button class="chip-btn" data-cmd="EDITH, omega lock">🔒 Lock</button>
           </div>
 
           <div class="reply-banner">
             <span class="label">E.D.I.T.H. //</span>
-            <span id="edithReply">Click "🕶 Activate Glasses &amp; Hear E.D.I.T.H." to calibrate her voice and audio.</span>
+            <span id="edithReply">Say "Hey EDITH" or click Start Siri Mode to begin.</span>
           </div>
 
           <div class="audio-opts">
             <label class="check-row"><input type="checkbox" id="browserVoiceToggle" checked /> Spoken Narration (TTS)</label>
             <label class="check-row"><input type="checkbox" id="realAudioToggle" checked /> Synth Fallback</label>
-            <label class="check-row"><input type="checkbox" id="hudSfxToggle" checked /> Glasses Earpiece Chirp</label>
-            <button id="checkSystemBridgeBtn" class="stage-btn">🔌 Sync Chrome YouTube / Mac</button>
+            <label class="check-row"><input type="checkbox" id="hudSfxToggle" checked /> Glasses Chirp</label>
           </div>
 
           <div class="log-box">
             <div class="log-head">
-              <span>MISSION TELEMETRY &amp; PACKET LOG</span>
+              <span>LIVE VOICE &amp; CHROME ACTION LOG</span>
               <button id="clearLogBtn" class="link-clear">CLEAR</button>
             </div>
             <ul id="activityLog"></ul>
           </div>
         </div>
 
-        <!-- Dual-Device Suit Phone Simulator -->
-        <div class="phone-shell">
-          <div class="phone-notch"><span class="dynamic-island"></span></div>
-
-          <div class="device-switcher">
-            <button class="dev-tab active" data-device="ios">NODE 01 · iOS</button>
-            <button class="dev-tab" data-device="android">NODE 02 · ANDROID</button>
+        <!-- Right: Chrome All-Tabs & Media Panel + Lock + Toggles -->
+        <div class="panel hud-card chrome-cockpit">
+          <div class="phone-status-bar">
+            <span id="phoneOwnerBadge">BOSS: KAUSHAL // WEB OS</span>
+            <div class="top-controls">
+              <button id="refreshTabsBtn" class="stage-btn">↻ Refresh Tabs</button>
+              <button id="phoneLockNowBtn" class="tiny-lock">OMEGA LOCK</button>
+            </div>
           </div>
 
+          <!-- Owner Lock Overlay -->
           <div id="phoneLockOverlay" class="phone-lock hidden">
             <div class="lock-reactor"></div>
-            <div class="lock-eyebrow">STARK INDUSTRIES // CLEARANCE</div>
-            <h4>Biometric Lock Engaged</h4>
-            <p class="muted-sm">Enter Owner PIN (<strong>1947</strong>) or Scan Biometrics</p>
+            <div class="lock-eyebrow">STARK INDUSTRIES // PERSONAL LOCK</div>
+            <h4>Biometric Clearance Required</h4>
+            <p class="muted-sm">Enter Owner PIN (<strong>1947</strong>) or Verify Biometrics</p>
             <input id="pinInput" type="password" placeholder="PIN (1947)" class="pin-input" />
             <div class="lock-btns">
               <button id="unlockPinBtn" class="btn primary full">VERIFY PIN</button>
-              <button id="unlockBioBtn" class="btn ghost full">SCAN FACE ID / FINGERPRINT</button>
+              <button id="unlockBioBtn" class="btn ghost full">BIOMETRIC CLEARANCE</button>
             </div>
             <p id="lockError" class="lock-err"></p>
           </div>
 
+          <!-- Unlocked Chrome + Toggles Cockpit -->
           <div id="phoneBody" class="phone-body">
-            <div class="phone-status-bar">
-              <span id="phoneOwnerBadge">BOSS: KAUSHAL // STANDBY</span>
-              <button id="phoneLockNowBtn" class="tiny-lock">OMEGA LOCK</button>
+            <div class="device-switcher">
+              <button class="pnav active" data-pane="paneTabs">CHROME TABS &amp; MEDIA</button>
+              <button class="pnav" data-pane="paneToggles">PERMISSION TOGGLES</button>
             </div>
 
-            <div id="phoneTabHome" class="phone-pane active">
-              <div class="mini-hero">
-                <div class="mini-reactor" id="miniReactor">
-                  <div class="mini-ring"></div>
-                  <span id="activeDeviceLabel">iOS</span>
-                </div>
-                <div id="phoneListeningStatus" class="mini-status">ARC CORE READY</div>
-              </div>
-
+            <div id="paneTabs" class="phone-pane active">
               <div class="music-widget">
                 <div class="mw-top">
-                  <span class="mw-tag">ACOUSTICS</span>
+                  <span class="mw-tag" id="mediaSourceTag">ACTIVE MEDIA</span>
                   <span id="mwState" class="mw-state paused">PAUSED</span>
                 </div>
-                <div id="mwTitle" class="mw-title">Back in Black (Stark Synth)</div>
-                <div id="mwArtist" class="mw-artist">Kaushal's Suit Audio</div>
+                <div id="mwTitle" class="mw-title">No Chrome media tab detected yet</div>
+                <div id="mwArtist" class="mw-artist">Open YouTube / Spotify or load Chrome Extension</div>
                 <div class="vol-row">
                   <span>Gain <strong id="mwVolLabel">65%</strong></span>
                   <input id="volSlider" type="range" min="0" max="100" value="65" class="vol-slider" />
                 </div>
-                <div class="mw-controls">
+                <div class="mw-controls four">
                   <button data-cmd="EDITH, previous song" class="mw-btn">⏮</button>
                   <button id="mwPlayPauseBtn" class="mw-btn primary">▶</button>
                   <button data-cmd="EDITH, next song" class="mw-btn">⏭</button>
+                  <button data-cmd="EDITH, skip 10 seconds" class="mw-btn">+10s</button>
                 </div>
               </div>
-            </div>
 
-            <div id="phoneTabToggles" class="phone-pane">
-              <div class="pane-title">SUIT SUBSYSTEM MATRIX</div>
-              <p class="muted-sm">Disable any subsystem to test E.D.I.T.H.'s permission lock.</p>
-              <div id="simToggles" class="toggle-list"></div>
-            </div>
-
-            <div id="phoneTabLink" class="phone-pane">
-              <div class="pane-title">STARK LINK (iOS ↔ ANDROID)</div>
-              <div class="link-pair-card">
-                <div><strong>NODE 01 · iPhone</strong> <span id="linkIosPill" class="pill-mini">PAUSED · 65%</span></div>
-                <div class="bridge-line">⇄ _edith-link._tcp :4848 (SHA-256) ⇄</div>
-                <div><strong>NODE 02 · Android</strong> <span id="linkAndPill" class="pill-mini">PAUSED · 70%</span></div>
+              <div id="extSetupBanner" class="setup-callout">
+                <strong>Connect ALL Chrome Tabs (30 sec):</strong>
+                <span>Open <code>chrome://extensions</code> → Enable <b>Developer mode</b> → <b>Load unpacked</b> → pick <code>edith/chrome-extension</code> → Reload this page.</span>
               </div>
-              <button class="btn primary full" data-cmd="EDITH, pause the song on my Android">SUSPEND ANDROID AUDIO</button>
-              <button class="btn ghost full" data-cmd="EDITH, next song on my Android">ADVANCE ANDROID TRACK</button>
-              <pre id="packetPreview" class="packet-box">{
-  "protocol": "edith-link/v1",
-  "action": "music.pause",
-  "tokenHash": "sha256:9f4a...c81e"
-}</pre>
+
+              <div class="tabs-header">
+                <span>OPEN CHROME TABS (<strong id="tabCountNum">0</strong>)</span>
+              </div>
+              <div id="chromeTabsList" class="tabs-list"></div>
             </div>
 
-            <div class="phone-bottom-nav">
-              <button class="pnav active" data-pane="phoneTabHome">HUD</button>
-              <button class="pnav" data-pane="phoneTabToggles">MATRIX</button>
-              <button class="pnav" data-pane="phoneTabLink">LINK</button>
+            <div id="paneToggles" class="phone-pane">
+              <div class="pane-title">SUIT SUBSYSTEM MATRIX (TOGGLES)</div>
+              <p class="muted-sm">Turn any permission ON or OFF. E.D.I.T.H. enforces every toggle live.</p>
+              <div id="simToggles" class="toggle-list"></div>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="pipeline" class="section">
+    <section id="extension-guide" class="section">
       <div class="section-head">
-        <h2>Stark Architecture &amp; Diagnostics</h2>
-        <p>Click any subsystem stage to inspect its exact Swift, Kotlin, and security implementation in <code>kaushalboii/edith</code>.</p>
+        <h2>Chrome All-Tabs Setup &amp; Mobile Roadmap</h2>
+        <p>Using Chrome right now, then iOS &amp; Android next.</p>
       </div>
 
-      <div class="pipeline-steps">
-        <button class="pipe-node active" data-stage="0"><span>01</span> VOX &amp; AirPods</button>
-        <button class="pipe-node" data-stage="1"><span>02</span> Biometric Shield</button>
-        <button class="pipe-node" data-stage="2"><span>03</span> Subsystem Matrix</button>
-        <button class="pipe-node" data-stage="3"><span>04</span> Stark Link v1</button>
-        <button class="pipe-node" data-stage="4"><span>05</span> Glasses Voice</button>
+      <div class="cards-3">
+        <div class="info-card hud-card">
+          <h3>1. Load Chrome Extension</h3>
+          <p class="muted-sm">Grants E.D.I.T.H. access to play/pause media and switch/mute/open/close across ALL your open Chrome tabs.</p>
+          <pre><code>chrome://extensions
+→ Developer mode: ON
+→ Load unpacked:
+/Users/kaushal/Downloads/edith/chrome-extension</code></pre>
+        </div>
+        <div class="info-card hud-card">
+          <h3>2. Optional Mac System Bridge</h3>
+          <p class="muted-sm">Also control Apple Music, Spotify Desktop, and macOS system volume from the same web HUD.</p>
+          <pre><code>python3 /Users/kaushal/Downloads/edith/bridge/edith_mac_bridge.py</code></pre>
+        </div>
+        <div class="info-card hud-card">
+          <h3>3. iOS &amp; Android (Next)</h3>
+          <p class="muted-sm">Both native apps (`ios/` + `android/`) are already scaffolded in this repo with Siri-style wake &amp; Stark Link for when we customize them next.</p>
+          <pre><code>"Hey EDITH" -> "Yes, Kaushal?"
+"play music" / "switch to youtube"
+"close gmail tab" / "mute tab"</code></pre>
+        </div>
       </div>
-
-      <div id="stageInspector" class="stage-inspector hud-card"></div>
     </section>
   </main>
 
   <footer class="footer">
-    <p>STARK INDUSTRIES // E.D.I.T.H. PERSONAL EDITION · iOS + ANDROID + WEB</p>
+    <p>STARK INDUSTRIES // E.D.I.T.H. PERSONAL WEB OS · CHROME ALL-TABS + SIRI WAKE FLOW</p>
   </footer>
 
   <script src="app.js"></script>
